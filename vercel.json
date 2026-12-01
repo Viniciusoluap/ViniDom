@@ -12,6 +12,9 @@
     },
     "api/whatsapp-send.js": {
       "maxDuration": 60
+    },
+    "api/calendar-status.js": {
+      "maxDuration": 60
     }
   },
   "crons": [

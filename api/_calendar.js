@@ -121,7 +121,8 @@ export function buildCalendarEvent(booking, config = getCalendarConfig()) {
   const clientName = String(booking.client?.name || 'Cliente').trim().slice(0, 120);
   const phone = String(booking.client?.phone || '').trim().slice(0, 40);
   const email = String(booking.client?.email || '').trim().slice(0, 160);
-  const summary = `${clientName} — ${serviceNames(booking)}`.slice(0, 200);
+  const professional = String(booking.professional || '').trim().slice(0, 80);
+  const summary = `${clientName} — ${serviceNames(booking)}${professional ? ` · ${professional}` : ''}`.slice(0, 200);
   return {
     summary,
     description: [
@@ -131,6 +132,7 @@ export function buildCalendarEvent(booking, config = getCalendarConfig()) {
       phone ? `Telefone: ${phone}` : '',
       email ? `E-mail: ${email}` : '',
       `Serviços: ${serviceNames(booking)}`,
+      professional ? `Profissional: ${professional}` : '',
       `Duração comercial: ${Number(booking.totalDuration || operationalDuration)} minutos`,
       `Bloqueio operacional: ${operationalDuration} minutos`,
     ].filter(Boolean).join('\n'),
