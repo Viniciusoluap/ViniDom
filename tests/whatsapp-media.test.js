@@ -29,7 +29,7 @@ test('rótulo da mídia na lista de conversas', () => {
 
 test('acesso único: cada perfil vai para a sua área', () => {
   assert.equal(homeForSession({ user: { app_metadata: { role: 'admin' } } }), '/admin');
-  assert.equal(homeForSession({ user: { app_metadata: { role: 'staff', professional_name: 'Ana' } } }), '/funcionario');
+  assert.equal(homeForSession({ user: { app_metadata: { role: 'staff', professional_name: 'Ana' } } }), '/admin');
   assert.equal(homeForSession({ user: { app_metadata: { role: 'staff', professional_name: 'Ana', active: false } } }), null);
   assert.equal(homeForSession({ user: { app_metadata: { role: 'staff' } } }), null);
   assert.equal(homeForSession({ user: { app_metadata: {} } }), null);

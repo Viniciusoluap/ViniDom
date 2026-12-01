@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -9,7 +9,6 @@ import About from './pages/About';
 import Contact from './pages/Contact';
 import InstallApp from './pages/InstallApp';
 import Admin from './pages/Admin';
-import Funcionario from './pages/Funcionario';
 import Entrar from './pages/Entrar';
 import CancellationPolicy from './pages/CancellationPolicy';
 import NotFound from './pages/NotFound';
@@ -58,7 +57,7 @@ export default function App() {
           <Route path="/contato" element={<Contact />} />
           <Route path="/instalar-aplicativo" element={<InstallApp />} />
           <Route path="/admin" element={<Admin />} />
-          <Route path="/funcionario" element={<Funcionario />} />
+          <Route path="/funcionario" element={<Navigate to="/admin" replace />} />
           <Route path="/entrar" element={<Entrar />} />
           <Route path="/politica-cancelamento" element={<CancellationPolicy />} />
           <Route path="*" element={<NotFound />} />

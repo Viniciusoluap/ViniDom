@@ -34,6 +34,16 @@ export async function requireAdmin(req) {
   return { user };
 }
 
+// Admin ou funcionário ativo. As telas de relatórios e valores ficam só com o admin no painel.
+export async function requireTeam(req) {
+  const user = await getAuthenticatedUser(req);
+  const meta = user?.app_metadata || {};
+  const isAdmin = meta.role === 'admin';
+  const isStaff = meta.role === 'staff' && meta.active !== false && Boolean(meta.professional_name);
+  if (!user || (!isAdmin && !isStaff)) return { error: 'Não autorizado.', status: 403 };
+  return { user, role: isAdmin ? 'admin' : 'staff' };
+}
+
 export function sendJson(res, status, payload) {
   res.status(status).setHeader('Cache-Control', 'no-store').json(payload);
 }

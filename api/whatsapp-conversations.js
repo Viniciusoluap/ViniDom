@@ -1,4 +1,4 @@
-import { getAdminClient, parseBody, requireAdmin, sendJson } from '../src/server/supabaseServer.js';
+import { getAdminClient, parseBody, requireTeam, sendJson } from '../src/server/supabaseServer.js';
 import { maskPhone, normalizePhoneDigits } from '../src/server/agentUtils.js';
 import { logAgentMessage, pauseChat } from './_whatsapp.js';
 import { channelReady, getChannel, sendMessages } from './_channel.js';
@@ -119,7 +119,7 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'Método não permitido.' });
   }
 
-  const auth = await requireAdmin(req);
+  const auth = await requireTeam(req);
   if (auth.error) return sendJson(res, auth.status, { error: auth.error });
 
   const supabase = getAdminClient();

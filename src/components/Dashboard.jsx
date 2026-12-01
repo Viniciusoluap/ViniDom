@@ -2,7 +2,7 @@ import { Calendar, TrendingUp, Star, Clock } from 'lucide-react';
 import { formatDateLong, formatTime, formatPrice, dateToKey } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
 
-export default function Dashboard({ bookings, onCancel }) {
+export default function Dashboard({ bookings, onCancel, showRevenue = true }) {
   const today        = new Date();
   const todayKey     = dateToKey(today);
   const currentYear  = today.getFullYear();
@@ -42,10 +42,10 @@ export default function Dashboard({ bookings, onCancel }) {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-2 ${showRevenue ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
         <Stat icon={<Calendar size={20} className="text-brand-600" />}  label="Hoje"          value={todayBookings.length} sub="agendamentos" />
         <Stat icon={<TrendingUp size={20} className="text-gold-500" />} label={`${MONTH_NAMES_PT[currentMonth]} ${currentYear}`} value={monthBookings.length} sub="agendamentos" />
-        <Stat icon={<span className="text-lg">💰</span>}                label="Receita"       value={formatPrice(totalRevenue)} sub={`${MONTH_NAMES_PT[currentMonth].toLowerCase()} ${currentYear}`} small />
+        {showRevenue && <Stat icon={<span className="text-lg">💰</span>}                label="Receita"       value={formatPrice(totalRevenue)} sub={`${MONTH_NAMES_PT[currentMonth].toLowerCase()} ${currentYear}`} small />}
         <Stat icon={<Star size={20} className="text-gold-400" />}       label="Mais Agendado" value={mostBooked || '—'} sub="serviço" small />
       </div>
 

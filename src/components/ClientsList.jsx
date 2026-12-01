@@ -15,7 +15,7 @@ function formatPhone(value) {
 }
 
 // canEditPhone: só o admin troca ou preenche WhatsApp, porque só ele altera os agendamentos de todos os profissionais.
-export default function ClientsList({ bookings, onUpdate, onDelete, onReload, canDelete = true, canEditPhone = false }) {
+export default function ClientsList({ bookings, onUpdate, onDelete, onReload, canDelete = true, canEditPhone = false, showSpent = true }) {
   const [editing, setEditing]   = useState(null);
   const [form, setForm]         = useState({});
   const [saving, setSaving]     = useState(false);
@@ -196,7 +196,7 @@ export default function ClientsList({ bookings, onUpdate, onDelete, onReload, ca
               <th className="text-left px-4 py-3 text-xs font-semibold text-brand-400 uppercase tracking-widest">Nascimento</th>
               <th className="text-right px-4 py-3 text-xs font-semibold text-brand-400 uppercase tracking-widest">Visitas</th>
               <th className="text-right px-4 py-3 text-xs font-semibold text-brand-400 uppercase tracking-widest">Última Visita</th>
-              <th className="text-right px-4 py-3 text-xs font-semibold text-brand-400 uppercase tracking-widest">Total Gasto</th>
+              {showSpent && <th className="text-right px-4 py-3 text-xs font-semibold text-brand-400 uppercase tracking-widest">Total Gasto</th>}
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -226,7 +226,7 @@ export default function ClientsList({ bookings, onUpdate, onDelete, onReload, ca
                 <td className="px-4 py-3 text-brand-400">{c.birthdate ? formatBirthdate(c.birthdate) : '—'}</td>
                 <td className="px-4 py-3 text-right font-bold text-brand-900">{c.visits}</td>
                 <td className="px-4 py-3 text-right text-brand-400">{c.lastVisit ? formatDate(c.lastVisit) : '—'}</td>
-                <td className="px-4 py-3 text-right font-semibold text-brand-900">{formatPrice(c.totalSpent)}</td>
+                {showSpent && <td className="px-4 py-3 text-right font-semibold text-brand-900">{formatPrice(c.totalSpent)}</td>}
                 <td className="px-4 py-3">
                   <div className="flex items-center justify-end gap-1">
                     {(canEditPhone || !c.noPhone) && <button

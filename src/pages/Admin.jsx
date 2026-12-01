@@ -10,13 +10,14 @@ import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Ca
 import { BUSINESS_HOURS, DAY_KEYS } from '../utils/constants';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { homeForSession } from '../utils/authRoles';
+import { roleOf } from '../utils/authRoles';
 import { useBookings } from '../hooks/useBookings';
 import { useStaff } from '../hooks/useStaff';
 import { dateToKey, formatTime } from '../utils/dateFormatter';
 
 export default function Admin() {
   const [authed, setAuthed] = useState(false);
+  const [role, setRole] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
 
@@ -46,10 +47,11 @@ export default function Admin() {
 
     let active = true;
     const applySession = (session) => {
-      // Quem não é admin volta para o acesso único, que leva cada perfil à sua área.
-      const allowed = homeForSession(session) === '/admin';
+      // Admin e funcionário ativo entram; o funcionário não vê relatórios, contabilidade nem valores por cliente.
+      const nextRole = roleOf(session);
       if (active) {
-        setAuthed(allowed);
+        setRole(nextRole);
+        setAuthed(Boolean(nextRole));
         setAuthReady(true);
       }
     };
@@ -116,6 +118,9 @@ export default function Admin() {
     { id: 'relatorios',    label: 'Relatórios',     icon: <TrendingUp    size={14} /> },
     { id: 'contabilidade', label: 'Contabilidade',  icon: <Calculator    size={14} /> },
   ];
+  const isAdmin = role === 'admin';
+  const ADMIN_ONLY_TABS = ['relatorios', 'contabilidade'];
+  const visibleTabs = tabs.filter(tab => isAdmin || !ADMIN_ONLY_TABS.includes(tab.id));
 
   const renderBookingsTab = (loadingMessage, content) => {
     if (loading) return <div className="text-center py-16 text-brand-300 text-sm">{loadingMessage}</div>;
@@ -132,7 +137,7 @@ export default function Admin() {
             <BarChart3 size={18} className="text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-brand-900 tracking-wide">Painel Administrativo</h1>
+            <h1 className="text-xl font-bold text-brand-900 tracking-wide">{isAdmin ? 'Painel Administrativo' : 'Painel da Equipe'}</h1>
             <p className="text-brand-400 text-xs tracking-widest uppercase">Vinicius Cavalcante · Visão geral</p>
           </div>
         </div>
@@ -160,7 +165,7 @@ export default function Admin() {
 
       {/* Tabs */}
       <div className="flex gap-1 mb-6 border-b border-brand-100 overflow-x-auto">
-        {tabs.map(tab => (
+        {visibleTabs.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -179,7 +184,7 @@ export default function Admin() {
       {/* Tab content */}
       {activeTab === 'dashboard' && renderBookingsTab(
         'Carregando...',
-        <Dashboard bookings={bookings} onCancel={cancelBooking} />
+        <Dashboard bookings={bookings} onCancel={cancelBooking} showRevenue={isAdmin} />
       )}
       {activeTab === 'agenda' && renderBookingsTab(
         'Carregando agenda...',
@@ -194,13 +199,13 @@ export default function Admin() {
       )}
       {activeTab === 'clientes' && renderBookingsTab(
         'Carregando clientes...',
-        <ClientsList bookings={bookings} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone />
+        <ClientsList bookings={bookings} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone showSpent={isAdmin} />
       )}
       {activeTab === 'funcionarios' && renderBookingsTab(
         'Carregando funcionários...',
-        <StaffList bookings={bookings} staff={staff} onAdd={addMember} onUpdate={updateMember} onDelete={deleteMember} />
+        <StaffList bookings={bookings} staff={staff} onAdd={addMember} onUpdate={updateMember} onDelete={deleteMember} showRevenue={isAdmin} />
       )}
-      {activeTab === 'relatorios' && renderBookingsTab(
+      {isAdmin && activeTab === 'relatorios' && renderBookingsTab(
         'Carregando relatórios...',
         <Reports bookings={bookings} />
       )}
@@ -208,7 +213,7 @@ export default function Admin() {
         'Carregando...',
         <WhatsAppHub bookings={bookings} />
       )}
-      {activeTab === 'contabilidade' && renderBookingsTab(
+      {isAdmin && activeTab === 'contabilidade' && renderBookingsTab(
         'Carregando...',
         <Contabilidade bookings={bookings} />
       )}
