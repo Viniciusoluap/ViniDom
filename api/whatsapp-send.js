@@ -1,90 +1,85 @@
-import { getAdminClient, requireTeam, sendJson } from '../src/server/supabaseServer.js';
+import { getAdminClient, parseBody, requireTeam, sendJson } from '../src/server/supabaseServer.js';
+import { firstName, normalizePhoneDigits } from '../src/server/agentUtils.js';
+import { logAgentMessage } from './_whatsapp.js';
+import {
+  createYcloudTemplate, getYcloudConfig, isYcloudReady, listAllYcloudTemplates, sendYcloudTemplateByName,
+} from './_ycloud.js';
 
+// Disparo em massa: só pela API Oficial (YCloud) e só com modelos aprovados pela Meta.
 const MAX_RECIPIENTS = 50;
-const MAX_MESSAGE_LENGTH = 4096;
 
-async function getOfficialCredentials(supabase) {
-  const { data } = await supabase.from('integration_settings').select('value').eq('key', 'whatsapp_official').maybeSingle();
-  return data?.value || null;
-}
+const fill = (text, values) => String(text || '').replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n) => values[Number(n) - 1] ?? '');
 
 export default async function handler(req, res) {
   if (!['GET', 'POST'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST');
     return sendJson(res, 405, { error: 'Método não permitido.' });
   }
-
   const auth = await requireTeam(req);
   if (auth.error) return sendJson(res, auth.status, { error: auth.error });
-
   const supabase = getAdminClient();
   if (!supabase) return sendJson(res, 503, { error: 'Servidor não configurado.' });
 
-  const credentials = await getOfficialCredentials(supabase);
-  const accessToken = credentials?.accessToken || '';
-  const phoneNumberId = credentials?.phoneNumberId || '';
-  const apiVersion = credentials?.apiVersion || 'v18.0';
-  const configured = Boolean(accessToken && phoneNumberId);
-
+  const config = await getYcloudConfig(supabase);
+  const ready = isYcloudReady(config);
   if (req.method === 'GET') {
-    return sendJson(res, configured ? 200 : 503, {
-      configured,
-      message: configured ? 'WhatsApp Business API configurada.' : 'Configure a API oficial do WhatsApp no painel.',
-    });
-  }
-
-  if (!configured) return sendJson(res, 503, { error: 'WhatsApp Business API não configurada no servidor.' });
-
-  let body = req.body;
-  if (typeof body === 'string') {
-    try { body = JSON.parse(body); } catch { return sendJson(res, 400, { error: 'JSON inválido.' }); }
-  }
-
-  const recipients = Array.isArray(body?.recipients) ? body.recipients : [];
-  if (recipients.length === 0 || recipients.length > MAX_RECIPIENTS) {
-    return sendJson(res, 400, { error: `Envie entre 1 e ${MAX_RECIPIENTS} destinatários.` });
-  }
-
-  const invalid = recipients.find((recipient) => {
-    const digits = String(recipient?.phone || '').replace(/\D/g, '');
-    const message = String(recipient?.message || '').trim();
-    return digits.length < 8 || digits.length > 15 || message.length === 0 || message.length > MAX_MESSAGE_LENGTH;
-  });
-  if (invalid) return sendJson(res, 400, { error: 'Destinatário ou mensagem inválidos.' });
-
-  const results = [];
-  for (const recipient of recipients) {
-    const digits = String(recipient.phone).replace(/\D/g, '');
+    if (!ready) return sendJson(res, 200, { ready: false, templates: [] });
     try {
-      const response = await fetch(`https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/messages`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to: `55${digits}`,
-          type: 'text',
-          text: { body: String(recipient.message).trim() },
-        }),
-      });
-      const data = await response.json().catch(() => ({}));
-      results.push({
-        name: String(recipient.name || ''),
-        phone: String(recipient.phone || ''),
-        ok: response.ok,
-        error: response.ok ? null : (data.error?.message || 'Erro retornado pela API WhatsApp.'),
-      });
-    } catch {
-      results.push({
-        name: String(recipient.name || ''),
-        phone: String(recipient.phone || ''),
-        ok: false,
-        error: 'Falha de comunicação com a API WhatsApp.',
-      });
+      return sendJson(res, 200, { ready: true, phoneNumber: config.phoneNumber, templates: await listAllYcloudTemplates(config) });
+    } catch (error) {
+      return sendJson(res, 502, { ready: true, templates: [], error: error.message || 'Não foi possível falar com a YCloud.' });
     }
   }
 
+  if (!ready) return sendJson(res, 503, { error: 'Conecte a API Oficial (YCloud) para fazer disparos.' });
+  const body = parseBody(req) || {};
+
+  if (body.action === 'create') {
+    try {
+      const created = await createYcloudTemplate(config, {
+        label: body.label, category: String(body.category || '').toUpperCase(), text: body.text,
+      });
+      return sendJson(res, 200, { created, templates: await listAllYcloudTemplates(config) });
+    } catch (error) {
+      return sendJson(res, error.status ? 502 : 400, { error: error.message });
+    }
+  }
+
+  const recipients = Array.isArray(body.recipients) ? body.recipients : [];
+  if (!recipients.length || recipients.length > MAX_RECIPIENTS) {
+    return sendJson(res, 400, { error: `Envie entre 1 e ${MAX_RECIPIENTS} destinatários por vez.` });
+  }
+  let template;
+  try {
+    template = (await listAllYcloudTemplates(config)).find((t) => t.name === body.template && (!body.language || t.language === body.language));
+  } catch (error) {
+    return sendJson(res, 502, { error: error.message });
+  }
+  if (!template) return sendJson(res, 400, { error: 'Modelo não encontrado.' });
+  if (template.status !== 'APPROVED') return sendJson(res, 400, { error: 'Esse modelo ainda não foi aprovado pela Meta.' });
+
+  // {{1}} é sempre o primeiro nome do cliente; as outras variáveis vêm do formulário (iguais para todos).
+  const extra = Array.isArray(body.params) ? body.params.map((v) => String(v ?? '').trim()) : [];
+  if (template.variables > 1 && extra.slice(0, template.variables - 1).some((v) => !v)) {
+    return sendJson(res, 400, { error: 'Preencha todas as variáveis do modelo.' });
+  }
+
+  const results = [];
+  for (const recipient of recipients) {
+    const digits = normalizePhoneDigits(recipient?.phone);
+    const name = String(recipient?.name || '').slice(0, 120);
+    if (!/^\d{10,11}$/.test(digits || '')) {
+      results.push({ name, phone: String(recipient?.phone || ''), ok: false, error: 'WhatsApp inválido.' });
+      continue;
+    }
+    const values = template.variables ? [firstName(name) || 'cliente', ...extra].slice(0, template.variables) : [];
+    try {
+      await sendYcloudTemplateByName(config, digits, template, values);
+      await logAgentMessage(supabase, { phoneDigits: digits, role: 'assistant', source: 'bulk', content: fill(template.text, values) });
+      results.push({ name, phone: String(recipient.phone), ok: true, error: null });
+    } catch (error) {
+      results.push({ name, phone: String(recipient.phone), ok: false, error: error.message || 'Falha no envio.' });
+    }
+  }
   return sendJson(res, 200, { results });
 }

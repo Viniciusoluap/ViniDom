@@ -179,6 +179,80 @@ export async function ensureYcloudTemplates(config) {
   return results;
 }
 
+// Todos os modelos da conta (os automáticos da Vicky e os criados no painel para disparo em massa).
+const SYSTEM_NAMES = new Set(Object.values(TEMPLATES).map((t) => t.name));
+
+export const countVariables = (text) => {
+  const found = String(text || '').match(/\{\{\s*(\d+)\s*\}\}/g) || [];
+  return found.reduce((max, item) => Math.max(max, Number(item.replace(/\D/g, ''))), 0);
+};
+
+export async function listAllYcloudTemplates(config) {
+  if (!config.wabaId) return [];
+  const data = await ycloudFetch(config, `/whatsapp/templates?limit=100&filter.wabaId=${encodeURIComponent(config.wabaId)}`);
+  return (data.items || []).map((item) => {
+    const body = (item.components || []).find((c) => String(c.type).toUpperCase() === 'BODY');
+    const text = body?.text || '';
+    return {
+      name: item.name,
+      language: item.language,
+      category: item.category || null,
+      status: item.status || 'PENDING',
+      reason: item.reason || null,
+      text,
+      variables: countVariables(text),
+      system: SYSTEM_NAMES.has(item.name),
+    };
+  });
+}
+
+// Nome do modelo: minúsculas, números e "_" (regra da Meta).
+export function templateSlug(label) {
+  const base = String(label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  return base ? `vc_${base}` : '';
+}
+
+// Texto do painel usa {nome}; a Meta usa {{1}}. O exemplo é obrigatório para aprovação.
+export function toMetaText(text) {
+  return String(text || '').replace(/\{nome\}/gi, '{{1}}').trim();
+}
+
+export async function createYcloudTemplate(config, { label, category, text }) {
+  if (!config.wabaId) throw new Error('Conecte o número na YCloud antes de criar modelos.');
+  const name = templateSlug(label);
+  if (!name) throw new Error('Dê um nome ao modelo.');
+  if (!['MARKETING', 'UTILITY'].includes(category)) throw new Error('Categoria inválida.');
+  const body = toMetaText(text);
+  if (body.length < 10 || body.length > 1000) throw new Error('A mensagem precisa ter entre 10 e 1000 caracteres.');
+  const vars = countVariables(body);
+  if (vars > 1) throw new Error('Use só {nome} como variável.');
+  if (/^\{\{1\}\}|\{\{1\}\}$/.test(body)) throw new Error('A Meta não aceita a mensagem começando ou terminando com {nome}. Coloque uma palavra antes/depois.');
+  const component = { type: 'BODY', text: body };
+  if (vars) component.example = { body_text: [['Ana']] };
+  const created = await ycloudFetch(config, '/whatsapp/templates', {
+    method: 'POST',
+    body: { wabaId: config.wabaId, name, language: LANGUAGE, category, components: [component] },
+  });
+  return { name, status: created.status || 'PENDING' };
+}
+
+export function sendYcloudTemplateByName(config, phoneDigits, { name, language }, values) {
+  return ycloudFetch(config, '/whatsapp/messages/sendDirectly', {
+    method: 'POST',
+    body: {
+      from: config.phoneNumber,
+      to: toE164(phoneDigits),
+      type: 'template',
+      template: {
+        name,
+        language: { code: language || LANGUAGE, policy: 'deterministic' },
+        ...(values.length ? { components: [{ type: 'body', parameters: templateParams(values) }] } : {}),
+      },
+    },
+  });
+}
+
 // Baixa o arquivo recebido (o link da YCloud já vem assinado) e devolve em base64 para o armazenamento.
 export async function downloadYcloudMedia(config, link, maxBytes) {
   if (!link || !/^https:\/\/api\.ycloud\.com\//.test(link)) return null;

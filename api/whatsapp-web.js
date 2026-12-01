@@ -1,9 +1,5 @@
 import { getAdminClient, requireTeam, sendJson, parseBody } from '../src/server/supabaseServer.js';
-import { normalizePhoneDigits } from '../src/server/agentUtils.js';
-import { logAgentMessage } from './_whatsapp.js';
 
-const MAX_RECIPIENTS = 50;
-const MAX_MESSAGE_LENGTH = 4096;
 
 async function getWebConfig(supabase) {
   const { data } = await supabase.from('integration_settings').select('value').eq('key', 'whatsapp_web').maybeSingle();
@@ -81,31 +77,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'send') {
-    const recipients = Array.isArray(body?.recipients) ? body.recipients : [];
-    if (recipients.length === 0 || recipients.length > MAX_RECIPIENTS) {
-      return sendJson(res, 400, { error: `Envie entre 1 e ${MAX_RECIPIENTS} destinatários.` });
-    }
-    const invalid = recipients.find((recipient) => {
-      const digits = String(recipient?.phone || '').replace(/\D/g, '');
-      const message = String(recipient?.message || '').trim();
-      return digits.length < 8 || digits.length > 15 || message.length === 0 || message.length > MAX_MESSAGE_LENGTH;
-    });
-    if (invalid) return sendJson(res, 400, { error: 'Destinatário ou mensagem inválidos.' });
-
-    const result = await callService(config, '/send-bulk', {
-      method: 'POST',
-      body: JSON.stringify({ recipients }),
-    }).catch(() => null);
-
-    if (!result || !result.ok) return sendJson(res, 502, { error: 'Falha ao comunicar com o serviço do WhatsApp Web.' });
-    const results = result.data.results || [];
-    for (const [index, recipient] of recipients.entries()) {
-      const phoneDigits = normalizePhoneDigits(recipient.phone);
-      if (results[index]?.ok && phoneDigits) {
-        await logAgentMessage(supabase, { phoneDigits, role: 'assistant', source: 'bulk', content: recipient.message });
-      }
-    }
-    return sendJson(res, 200, { results });
+    return sendJson(res, 410, { error: 'O disparo em massa agora sai só pela API Oficial (YCloud), com modelos aprovados.' });
   }
 
   return sendJson(res, 400, { error: 'Ação inválida.' });
