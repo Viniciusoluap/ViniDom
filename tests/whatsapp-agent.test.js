@@ -47,8 +47,8 @@ test('horários livres respeitam reservas, almoço e bloqueio de 120 min do Bump
   const supabase = fakeSupabase({ bookings: [{ time_slot: 600, total_duration: 30, operational_duration: 30 }] });
   const corte = SERVICES.filter((s) => s.id === 1);
   const { slots } = await freeSlots(supabase, day, corte, NOW);
-  assert.ok(!slots.includes(600) && !slots.includes(615), '10:00 e 10:15 ocupados pela reserva');
-  assert.ok(slots.includes(630));
+  assert.ok(!slots.includes(600) && !slots.includes(630), '10:00 e 10:30 ocupados (reserva + 10 min de intervalo)');
+  assert.ok(slots.includes(640), '10:40 = fim da reserva + 10 min');
   assert.ok(!slots.some((slot) => slot > 690 && slot < 840), 'nada durante o almoço');
 
   const bumper = SERVICES.filter((s) => s.name === 'Bumper');

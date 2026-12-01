@@ -110,15 +110,17 @@ test('conflitos cobrem coincidência e sobreposições em ambas as direções', 
   assert.ok(!slots.includes(10 * 60 + 30), 'mesmo início');
   assert.ok(!slots.includes(10 * 60 + 15), 'reserva começa durante novo atendimento');
   assert.ok(!slots.includes(11 * 60), 'novo atendimento começa durante reserva');
-  assert.ok(slots.includes(10 * 60), 'contato exato antes da reserva');
-  assert.ok(slots.includes(11 * 60 + 30), 'contato exato depois da reserva');
+  assert.ok(!slots.includes(10 * 60), 'sem os 10 min de intervalo antes da reserva');
+  assert.ok(!slots.includes(11 * 60 + 30), 'sem os 10 min de intervalo depois da reserva');
+  assert.ok(available({ bookedSlots: [{ timeSlot: 15 * 60, totalDuration: 60 }] }).includes(16 * 60 + 10), '10 min depois do fim da reserva');
 });
 
 test('reserva operacional bloqueia todo o intervalo de 120 minutos', () => {
   const slots = available({ bookedSlots: [{ timeSlot: 14 * 60, totalDuration: 120 }] });
   assert.ok(!slots.includes(14 * 60));
-  assert.ok(!slots.includes(15 * 60 + 45));
-  assert.ok(slots.includes(16 * 60));
+  assert.ok(!slots.includes(15 * 60 + 50));
+  assert.ok(!slots.includes(16 * 60), 'precisa de 10 min de intervalo');
+  assert.ok(slots.includes(16 * 60 + 10));
 });
 
 test('entradas sem data ou duração retornam lista vazia', () => {

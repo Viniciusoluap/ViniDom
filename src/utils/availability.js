@@ -1,5 +1,5 @@
 import { parseTimeToMinutes, getBusinessHoursForDate } from './dateFormatter.js';
-import { SLOT_INTERVAL } from './constants.js';
+import { BOOKING_BUFFER, SLOT_INTERVAL } from './constants.js';
 import { getOperationalDuration } from './bookingDuration.js';
 
 export function getAvailableSlots({ date, totalDuration, services = [], bookedSlots = [] }) {
@@ -21,9 +21,10 @@ export function getAvailableSlots({ date, totalDuration, services = [], bookedSl
   for (let timeSlot = open; timeSlot + operationalDuration <= close; timeSlot += SLOT_INTERVAL) {
     if (lunchStart !== null && timeSlot < lunchEnd && timeSlot + operationalDuration > lunchStart) continue;
 
+    // Exige BOOKING_BUFFER minutos livres antes e depois de cada atendimento já marcado.
     const overlapsBooking = bookedSlots.some((booking) => {
       const bookingEnd = booking.timeSlot + booking.totalDuration;
-      return timeSlot < bookingEnd && timeSlot + operationalDuration > booking.timeSlot;
+      return timeSlot < bookingEnd + BOOKING_BUFFER && timeSlot + operationalDuration + BOOKING_BUFFER > booking.timeSlot;
     });
 
     if (!overlapsBooking) slots.push(timeSlot);
