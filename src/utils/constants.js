@@ -124,7 +124,9 @@ export const MONTH_NAMES_PT = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
-export const SLOT_INTERVAL = 15;
+export const SLOT_INTERVAL = 10;
+// Intervalo mínimo entre o fim de um atendimento e o início do próximo (site, Vicky e painel).
+export const BOOKING_BUFFER = 10;
 
 export const CANCELLATION_POLICY = {
   hoursInAdvance: 2,
