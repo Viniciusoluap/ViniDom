@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Plus, Trash2, Printer } from 'lucide-react';
+import { Plus, Trash2, FileDown } from 'lucide-react';
 import { formatPrice } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
+import { exportPdfReport } from '../utils/pdfReport';
 
 // Limites e alíquotas vigentes (MEI 2025)
 const MEI_LIMITE_ANUAL   = 81000;   // R$ 81.000/ano
@@ -26,6 +27,7 @@ export default function Contabilidade({ bookings }) {
   const [newValue, setNewValue] = useState('');
   const [newMonth, setNewMonth] = useState(currentMonth);
   const [newYear,  setNewYear]  = useState(currentYear);
+  const [exporting, setExporting] = useState(false);
 
   // Receita por mês (apenas agendamentos atendidos)
   const attended = useMemo(() =>
@@ -72,6 +74,44 @@ export default function Contabilidade({ bookings }) {
   const netProfit = annualRevenue - totalExpenses - estimatedDAS;
 
   // Despesas por mês atual
+
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      const rows = monthlyRevenue.map(row => {
+        const mExp = expenses.filter(e => e.year === currentYear && e.month === row.month).reduce((s, e) => s + e.value, 0);
+        const das = row.revenue > 0 ? DAS_MENSAL_SERVICO : 0;
+        return [row.label, formatPrice(row.revenue), das ? `-${formatPrice(das)}` : '—', mExp ? `-${formatPrice(mExp)}` : '—',
+          row.revenue > 0 || mExp > 0 ? formatPrice(row.revenue - mExp - das) : '—'];
+      });
+      await exportPdfReport({
+        title: 'Contabilidade — Vinicius Cavalcante Visagismo',
+        subtitle: String(currentYear),
+        sections: [
+          { heading: `Resumo ${currentYear}`, stats: [
+            ['Receita (atendidos)', formatPrice(annualRevenue)],
+            ['DAS MEI estimado', formatPrice(estimatedDAS)],
+            ['Despesas', formatPrice(totalExpenses)],
+            ['Lucro líquido estimado', formatPrice(netProfit)],
+            ['Limite MEI usado', `${meiPercent.toFixed(0)}% de ${formatPrice(MEI_LIMITE_ANUAL)}`],
+          ] },
+          { heading: `Receita mensal — ${currentYear}`, table: {
+            head: ['Mês', 'Receita', 'DAS MEI', 'Despesas', 'Resultado'],
+            body: rows,
+            foot: [`Total ${currentYear}`, formatPrice(annualRevenue), `-${formatPrice(estimatedDAS)}`, `-${formatPrice(totalExpenses)}`, formatPrice(netProfit)],
+          } },
+          { heading: `Despesas lançadas — ${currentYear}`, table: {
+            head: ['Mês', 'Descrição', 'Valor'],
+            body: yearExpenses.map(e => [MONTH_NAMES_PT[e.month], e.desc ?? e.description ?? '', formatPrice(e.value)]),
+          } },
+        ],
+      }, `contabilidade-${currentYear}.pdf`);
+    } catch (err) {
+      window.alert(err.message || 'Não foi possível gerar o PDF.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Adicionar despesa
   const addExpense = () => {
@@ -153,8 +193,8 @@ export default function Contabilidade({ bookings }) {
           <h2 className="text-xs font-semibold text-brand-400 uppercase tracking-widest">
             Receita Mensal — {currentYear}
           </h2>
-          <button onClick={() => window.print()} className="flex items-center gap-1.5 btn-secondary py-1.5 text-xs">
-            <Printer size={12} /> Imprimir
+          <button type="button" onClick={exportPdf} disabled={exporting} className="flex items-center gap-1.5 btn-secondary py-1.5 text-xs disabled:opacity-50">
+            <FileDown size={12} /> {exporting ? 'Gerando...' : 'Baixar PDF'}
           </button>
         </div>
         <div className="bg-white border border-brand-100 overflow-x-auto">
