@@ -1,4 +1,5 @@
 import { getCalendarConfig, isCalendarConfigured, upsertCalendarEvent, deleteCalendarEvent } from './_calendar.js';
+import { extendAllSeries } from './_series.js';
 import { getAdminClient, publicBookingFromRow, sendJson } from '../src/server/supabaseServer.js';
 
 function authorized(req) {
@@ -24,10 +25,17 @@ export default async function handler(req, res) {
   }
   if (!authorized(req)) return sendJson(res, 401, { error: 'Não autorizado.' });
 
-  const config = getCalendarConfig();
-  if (!isCalendarConfigured(config)) return sendJson(res, 503, { error: 'Google Calendar não configurado.' });
   const supabase = getAdminClient();
   if (!supabase) return sendJson(res, 503, { error: 'Servidor de reservas não configurado.' });
+  // Renova almoços/pausas e horários fixos antes de sincronizar com o Google.
+  let series = null;
+  try {
+    series = await extendAllSeries(supabase);
+  } catch (error) {
+    console.error('[series] Falha ao renovar séries:', error.message);
+  }
+  const config = getCalendarConfig();
+  if (!isCalendarConfigured(config)) return sendJson(res, 503, { error: 'Google Calendar não configurado.', series });
 
   const [pendingResult, cancelledResult] = await Promise.all([
     supabase.from('bookings')
@@ -86,5 +94,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return sendJson(res, 200, { configured: true, summary });
+  return sendJson(res, 200, { configured: true, summary, series });
 }

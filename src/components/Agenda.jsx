@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, CheckCircle, XCircle, Pencil, X, Search, Trash2, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CheckCircle, XCircle, Pencil, X, Search, Trash2, Plus, Coffee } from 'lucide-react';
 import InternalBookingForm from './InternalBookingForm';
+import PauseManager from './PauseManager';
 import { DAY_NAMES_PT, MONTH_NAMES_PT, SERVICES } from '../utils/constants';
 import { formatTime, formatPrice } from '../utils/dateFormatter';
 import { dateToKey } from '../utils/dateFormatter';
@@ -48,6 +49,7 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
   const [editingBooking, setEditingBooking]    = useState(null);
   const [editServices, setEditServices]        = useState([]);
   const [showBookingForm, setShowBookingForm]   = useState(false);
+  const [showPauses, setShowPauses]             = useState(false);
 
   const dateInputRef = useRef(null);
 
@@ -249,9 +251,15 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
         )}
       </div>
 
-      <button type="button" onClick={() => setShowBookingForm(true)} className="btn-primary inline-flex items-center justify-center gap-2 text-xs w-full sm:w-auto">
-        <Plus size={14} /> Novo agendamento
-      </button>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <button type="button" onClick={() => setShowBookingForm(true)} className="btn-primary inline-flex items-center justify-center gap-2 text-xs w-full sm:w-auto">
+          <Plus size={14} /> Novo agendamento
+        </button>
+        <button type="button" onClick={() => setShowPauses(true)} className="btn-secondary inline-flex items-center justify-center gap-2 text-xs w-full sm:w-auto">
+          <Coffee size={14} /> Almoço / pausa
+        </button>
+      </div>
+      {showPauses && <PauseManager date={selectedDate} staff={staff} onClose={() => setShowPauses(false)} onChanged={onBookingCreated} />}
       {showBookingForm && <InternalBookingForm date={selectedDate} staff={staff} onClose={() => setShowBookingForm(false)} onCreated={async key => { await onBookingCreated(); setSelectedDate(new Date(`${key}T12:00:00`)); setViewMode('day'); }} />}
 
       {/* ── Header bar ── */}

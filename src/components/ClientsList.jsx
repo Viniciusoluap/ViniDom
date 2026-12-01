@@ -3,6 +3,7 @@ import { Pencil, Trash2, X, Check, Plus } from 'lucide-react';
 import { formatPrice, formatDate } from '../utils/dateFormatter';
 import { changeClientPhone, editClient, loadClients, phoneDigits, removeClient, saveClient } from '../utils/clientService';
 import ClientRegistration from './ClientRegistration';
+import FixedScheduleSection from './FixedScheduleSection';
 import { mergeClients } from '../utils/clientDirectory';
 import { assignPhoneToName, changeBookingsPhone } from '../utils/bookingService';
 import { validateEmail, validateName, validatePhone } from '../utils/validation';
@@ -15,7 +16,7 @@ function formatPhone(value) {
 }
 
 // canEditPhone: só o admin troca ou preenche WhatsApp, porque só ele altera os agendamentos de todos os profissionais.
-export default function ClientsList({ bookings, onUpdate, onDelete, onReload, canDelete = true, canEditPhone = false, showSpent = true }) {
+export default function ClientsList({ bookings, staff = [], onUpdate, onDelete, onReload, canDelete = true, canEditPhone = false, showSpent = true }) {
   const [editing, setEditing]   = useState(null);
   const [form, setForm]         = useState({});
   const [saving, setSaving]     = useState(false);
@@ -106,7 +107,7 @@ export default function ClientsList({ bookings, onUpdate, onDelete, onReload, ca
       {loadError && <p role="alert" className="text-red-600 text-xs">{loadError}</p>}
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: 'rgba(0,0,0,0.45)' }}>
-          <div className="bg-white border border-brand-100 w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-white border border-brand-100 w-full max-w-md p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-bold text-brand-900 text-sm tracking-wide">{editing.noPhone ? 'Adicionar WhatsApp' : 'Editar Cliente'}</h3>
               <button onClick={() => setEditing(null)} className="text-brand-300 hover:text-brand-900 transition-colors">
@@ -171,6 +172,13 @@ export default function ClientsList({ bookings, onUpdate, onDelete, onReload, ca
                 Cancelar
               </button>
             </div>
+            <FixedScheduleSection
+              clientName={editing.noPhone ? editing.originalName : form.name}
+              clientPhone={editing.noPhone ? '' : editing}
+              bookings={bookings}
+              staff={staff}
+              onChanged={onReload}
+            />
           </div>
         </div>
       )}
