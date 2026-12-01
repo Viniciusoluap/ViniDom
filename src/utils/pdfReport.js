@@ -1,6 +1,6 @@
 // Gera o relatório em PDF no próprio navegador (window.print não funciona no Chrome do iPad).
 // sections: [{ heading, stats: [[rótulo, valor]], table: { head: [...], body: [[...]], foot: [...] } }]
-const clean = (value) => String(value ?? '').replace(/−/g, '-').replace(/[ ]/g, ' ');
+const clean = (value) => String(value ?? '').replace(/\u2212/g, '-').replace(/\u202f/g, ' ');
 
 export async function buildPdfReport({ title, subtitle, sections }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
