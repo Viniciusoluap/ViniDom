@@ -9,7 +9,7 @@ const PRESET_COLORS = [
 
 const EMPTY_FORM = { name: '', role: '', color: '#1a1a2e', initials: '', email: '' };
 
-export default function StaffList({ staff, bookings, onAdd, onUpdate, onDelete }) {
+export default function StaffList({ staff, bookings, onAdd, onUpdate, onDelete, showRevenue = true }) {
   const [modal, setModal]   = useState(null); // null | 'add' | { member }
   const [form, setForm]     = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -139,10 +139,10 @@ export default function StaffList({ staff, bookings, onAdd, onUpdate, onDelete }
                   <p className="text-2xl font-bold text-brand-900">{member.monthCount}</p>
                   <p className="text-xs text-brand-300 mt-0.5">este mês</p>
                 </div>
-                <div>
+                {showRevenue && <div>
                   <p className="text-sm font-bold text-gold-500">{formatPrice(member.revenue)}</p>
                   <p className="text-xs text-brand-300 mt-0.5">receita/mês</p>
-                </div>
+                </div>}
               </div>
 
               {/* Edit / Toggle active / Delete */}

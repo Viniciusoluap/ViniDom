@@ -1,4 +1,4 @@
-import { getAdminClient, requireAdmin, sendJson } from '../src/server/supabaseServer.js';
+import { getAdminClient, requireTeam, sendJson } from '../src/server/supabaseServer.js';
 
 const MAX_RECIPIENTS = 50;
 const MAX_MESSAGE_LENGTH = 4096;
@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'Método não permitido.' });
   }
 
-  const auth = await requireAdmin(req);
+  const auth = await requireTeam(req);
   if (auth.error) return sendJson(res, auth.status, { error: auth.error });
 
   const supabase = getAdminClient();

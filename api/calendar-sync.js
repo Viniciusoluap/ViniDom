@@ -1,5 +1,5 @@
 import { getCalendarConfig, isCalendarConfigured, upsertCalendarEvent, deleteCalendarEvent } from './_calendar.js';
-import { getAdminClient, parseBody, publicBookingFromRow, requireAdmin, sendJson } from '../src/server/supabaseServer.js';
+import { getAdminClient, parseBody, publicBookingFromRow, requireTeam, sendJson } from '../src/server/supabaseServer.js';
 
 function safeError(error) {
   return String(error?.message || 'Falha de sincronização.')
@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'Método não permitido.' });
   }
 
-  const auth = await requireAdmin(req);
+  const auth = await requireTeam(req);
   if (auth.error) return sendJson(res, auth.status, { error: auth.error });
 
   const body = parseBody(req);
