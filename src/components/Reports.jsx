@@ -1,7 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { FileDown } from 'lucide-react';
 import { formatPrice } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
+import { exportPdfReport } from '../utils/pdfReport';
+
+const isBlock = (b) => (b.services || []).some((s) => s?.category === 'Bloqueio');
+// Cliente lançado só com o nome (sem WhatsApp) também conta: a chave cai para o nome.
+const clientKey = (b) => {
+  const phone = (b.client?.phone || '').replace(/\D/g, '');
+  if (phone) return `p:${phone}`;
+  const name = String(b.client?.name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  return name ? `n:${name}` : '';
+};
 
 export default function Reports({ bookings }) {
   const today = new Date();
@@ -10,7 +20,10 @@ export default function Reports({ bookings }) {
 
   const currentYear = today.getFullYear();
   const yearOptions = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
-  const active = useMemo(() => bookings.filter(b => b.status !== 'cancelled'), [bookings]);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const real = useMemo(() => bookings.filter(b => !isBlock(b)), [bookings]);
+  const active = useMemo(() => real.filter(b => b.status !== 'cancelled'), [real]);
 
   const filteredActive = useMemo(() =>
     active.filter(b => {
@@ -22,11 +35,11 @@ export default function Reports({ bookings }) {
     [active, filterYear, filterMonth]
   );
 
-  // Unique clients by phone
+  // Clientes únicos (por WhatsApp; sem WhatsApp, pelo nome)
   const clientMap = useMemo(() => {
     const map = new Map();
-    bookings.forEach((b) => {
-      const phone = (b.client?.phone || '').replace(/\D/g, '');
+    real.forEach((b) => {
+      const phone = clientKey(b);
       if (!phone) return;
       const bDate = new Date(b.date);
       const existing = map.get(phone);
@@ -56,7 +69,7 @@ export default function Reports({ bookings }) {
       }
     });
     return map;
-  }, [bookings]);
+  }, [real]);
 
   const clients = useMemo(() => Array.from(clientMap.values()), [clientMap]);
 
@@ -64,7 +77,7 @@ export default function Reports({ bookings }) {
   const totalRevenue  = useMemo(() => filteredActive.reduce((s, b) => s + (b.totalPrice || 0), 0), [filteredActive]);
   const ticketMedio   = filteredActive.length ? totalRevenue / filteredActive.length : 0;
   const uniqueClients = useMemo(() => {
-    const phones = new Set(filteredActive.map(b => (b.client?.phone || '').replace(/\D/g, '')).filter(Boolean));
+    const phones = new Set(filteredActive.map(clientKey).filter(Boolean));
     return phones.size;
   }, [filteredActive]);
 
@@ -114,6 +127,41 @@ export default function Reports({ bookings }) {
     ? `Todos os meses de ${filterYear}`
     : `${MONTH_NAMES_PT[filterMonth]} ${filterYear}`;
 
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError('');
+    try {
+      await exportPdfReport({
+        title: 'Relatório — Vinicius Cavalcante Visagismo',
+        subtitle: periodLabel,
+        sections: [
+          { heading: `Resumo geral — ${periodLabel}`, stats: [
+            ['Total de agendamentos', filteredActive.length],
+            ['Receita total', formatPrice(totalRevenue)],
+            ['Ticket médio', formatPrice(ticketMedio)],
+            ['Clientes únicos', uniqueClients],
+          ] },
+          { heading: 'Receita por mês — últimos 6 meses', table: {
+            head: ['Mês / Ano', 'Agendamentos', 'Receita'],
+            body: revenueByMonth.map(r => [r.label, r.count, formatPrice(r.revenue)]),
+          } },
+          { heading: 'Serviços mais populares — Top 5', table: {
+            head: ['Serviço', 'Agendamentos', 'Receita'],
+            body: topServices.map(s => [s.name, s.count, formatPrice(s.revenue)]),
+          } },
+          { heading: 'Clientes mais frequentes — Top 5', table: {
+            head: ['Nome', 'WhatsApp', 'Visitas', 'Total gasto'],
+            body: topClients.map(c => [c.name || '—', c.phone || '—', c.visits, formatPrice(c.totalSpent)]),
+          } },
+        ],
+      }, `relatorio-${filterMonth === -1 ? filterYear : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}`}.pdf`);
+    } catch (err) {
+      setExportError(err.message || 'Não foi possível gerar o PDF.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-fade-in">
 
@@ -140,12 +188,15 @@ export default function Reports({ bookings }) {
           ))}
         </select>
         <button
-          onClick={() => window.print()}
-          className="ml-auto flex items-center gap-2 btn-secondary py-1.5 text-sm"
+          type="button"
+          onClick={exportPdf}
+          disabled={exporting}
+          className="ml-auto flex items-center gap-2 btn-secondary py-1.5 text-sm disabled:opacity-50"
         >
-          <Printer size={14} />
-          Imprimir Relatório
+          <FileDown size={14} />
+          {exporting ? 'Gerando PDF...' : 'Baixar relatório (PDF)'}
         </button>
+        {exportError && <p role="alert" className="w-full text-xs text-red-600">{exportError}</p>}
       </div>
 
       {/* 1. Resumo Geral */}
@@ -239,7 +290,7 @@ export default function Reports({ bookings }) {
               </thead>
               <tbody>
                 {topClients.map((c, i) => (
-                  <tr key={c.phone} className={`border-b border-brand-50 hover:bg-warm-50 transition-colors ${i % 2 !== 0 ? 'bg-warm-50/40' : ''}`}>
+                  <tr key={`${c.name}-${c.phone}`} className={`border-b border-brand-50 hover:bg-warm-50 transition-colors ${i % 2 !== 0 ? 'bg-warm-50/40' : ''}`}>
                     <td className="px-4 py-3 font-semibold text-brand-900">{c.name || '—'}</td>
                     <td className="px-4 py-3 text-brand-500">{c.phone || '—'}</td>
                     <td className="px-4 py-3 text-right font-bold text-brand-900">{c.visits}</td>
