@@ -9,6 +9,9 @@
     },
     "api/ycloud-webhook.js": {
       "maxDuration": 60
+    },
+    "api/whatsapp-send.js": {
+      "maxDuration": 60
     }
   },
   "crons": [

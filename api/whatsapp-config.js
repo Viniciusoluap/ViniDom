@@ -34,7 +34,6 @@ export default async function handler(req, res) {
   if (!supabase) return sendJson(res, 503, { error: 'Servidor não configurado.' });
 
   if (req.method === 'GET') {
-    const official = await readSetting(supabase, 'whatsapp_official');
     const web = await readSetting(supabase, 'whatsapp_web');
     const agent = (await readSetting(supabase, 'agent')) || {};
     const ycloud = await readSetting(supabase, 'whatsapp_ycloud');
@@ -58,12 +57,6 @@ export default async function handler(req, res) {
         phoneNumber: ycloud?.phoneNumber || '',
         webhookUrl: webhookUrlFor(ycloud?.urlToken),
       },
-      official: {
-        configured: Boolean(official?.accessToken && official?.phoneNumberId),
-        phoneNumberId: official?.phoneNumberId || '',
-        accessTokenPreview: maskToken(official?.accessToken),
-        apiVersion: official?.apiVersion || 'v18.0',
-      },
       web: {
         configured: Boolean(web?.serviceUrl && web?.serviceSecret),
         serviceUrl: web?.serviceUrl || '',
@@ -76,22 +69,13 @@ export default async function handler(req, res) {
   const channel = String(body?.channel || '');
 
   if (req.method === 'DELETE') {
-    if (!['official', 'web', 'ycloud'].includes(channel)) return sendJson(res, 400, { error: 'Canal inválido.' });
+    if (!['web', 'ycloud'].includes(channel)) return sendJson(res, 400, { error: 'Canal inválido.' });
     await supabase.from('integration_settings').delete().eq('key', `whatsapp_${channel}`);
     if (channel === 'ycloud') {
       // Sem a API Oficial, a Vicky volta a falar pelo WhatsApp Web.
       const agent = (await readSetting(supabase, 'agent')) || {};
       if (agent.channel === 'official') await writeSetting(supabase, 'agent', { ...agent, channel: 'web' });
     }
-    return sendJson(res, 200, { ok: true });
-  }
-
-  if (channel === 'official') {
-    const accessToken = String(body?.accessToken || '').trim();
-    const phoneNumberId = String(body?.phoneNumberId || '').trim();
-    const apiVersion = String(body?.apiVersion || 'v18.0').trim();
-    if (!accessToken || !phoneNumberId) return sendJson(res, 400, { error: 'Informe o token e o Phone Number ID.' });
-    await writeSetting(supabase, 'whatsapp_official', { accessToken, phoneNumberId, apiVersion });
     return sendJson(res, 200, { ok: true });
   }
 

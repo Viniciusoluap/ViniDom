@@ -78,7 +78,9 @@ function formatWhen(iso) {
     : date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export default function WhatsAppConversations({ connected }) {
+// openTarget: { phone, name, draft, nonce } vindo do "Contatar" (Follow-up/Aniversariantes): abre a conversa,
+// ou uma nova se o cliente ainda não escreveu.
+export default function WhatsAppConversations({ connected, openTarget = null }) {
   const [chats, setChats] = useState([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -88,6 +90,8 @@ export default function WhatsAppConversations({ connected }) {
   const [messages, setMessages] = useState([]);
   const [paused, setPaused] = useState(false);
   const [threadError, setThreadError] = useState('');
+  const [threadLoaded, setThreadLoaded] = useState(false);
+  const [newChat, setNewChat] = useState(null);
   const [reloadToken, setReloadToken] = useState(0);
 
   const [checked, setChecked] = useState(() => new Set());
@@ -123,7 +127,7 @@ export default function WhatsAppConversations({ connected }) {
       try {
         const { ok, data } = await apiFetch(`/api/whatsapp-conversations?key=${encodeURIComponent(selectedKey)}`);
         if (!active) return;
-        if (ok) { setMessages((prev) => keepMediaUrls(prev, data.messages || [])); setPaused(Boolean(data.paused)); setThreadError(''); }
+        if (ok) { setMessages((prev) => keepMediaUrls(prev, data.messages || [])); setPaused(Boolean(data.paused)); setThreadError(''); setThreadLoaded(true); }
         else setThreadError(data.error || 'Não foi possível carregar a conversa.');
       } catch (err) {
         if (active) setThreadError(err.message);
@@ -146,11 +150,25 @@ export default function WhatsAppConversations({ connected }) {
     return chats.filter((chat) => chat.name.toLowerCase().includes(term) || (digits && (chat.phoneDigits || '').includes(digits)));
   }, [chats, search]);
 
-  const selected = chats.find((chat) => chat.key === selectedKey) || null;
+  const selected = chats.find((chat) => chat.key === selectedKey)
+    || (newChat && newChat.key === selectedKey ? newChat : null);
+
+  useEffect(() => {
+    if (!openTarget) return;
+    const digits = String(openTarget.phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    if (!/^\d{10,11}$/.test(digits)) return;
+    setNewChat({ key: digits, name: openTarget.name || openTarget.phone, phone: openTarget.phone, phoneDigits: digits });
+    setSelectedKey(digits);
+    setMessages([]);
+    setThreadLoaded(false);
+    setThreadError('');
+    setDraft(openTarget.draft || '');
+  }, [openTarget]);
 
   const openChat = (key) => {
     setSelectedKey(key);
     setMessages([]);
+    setThreadLoaded(false);
     setThreadError('');
     setDraft('');
   };
@@ -335,8 +353,11 @@ export default function WhatsAppConversations({ connected }) {
             </div>
 
             <div ref={scrollRef} className="flex-1 overflow-y-auto bg-warm-50 px-4 py-4 space-y-2">
-              {messages.length === 0 && !threadError && (
+              {messages.length === 0 && !threadError && !threadLoaded && (
                 <p className="text-center text-brand-300 text-sm py-8"><RefreshCw size={14} className="inline animate-spin mr-1" /> Carregando...</p>
+              )}
+              {messages.length === 0 && !threadError && threadLoaded && (
+                <p className="text-center text-brand-300 text-sm py-8">Nenhuma mensagem ainda. Escreva abaixo para iniciar a conversa.</p>
               )}
               {messages.map((message) => {
                 const style = SOURCE_STYLE[message.source] || SOURCE_STYLE.agent;

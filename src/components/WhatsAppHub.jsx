@@ -1,45 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, Check, X, RefreshCw, Send, Users, Wifi, WifiOff, Search, Smartphone, QrCode, Save, LogOut, Bot, MessagesSquare, ShieldCheck, Megaphone, FileText, Cake, UserCheck } from 'lucide-react';
+import { RefreshCw, Send, Users, Wifi, WifiOff, Smartphone, QrCode, Save, LogOut, Bot, MessagesSquare, ShieldCheck, Megaphone, FileText, Cake, UserCheck } from 'lucide-react';
 import { formatDateLong } from '../utils/dateFormatter';
 import { supabase } from '../lib/supabase';
 import WhatsAppConversations from './WhatsAppConversations';
 import YcloudPanel from './YcloudPanel';
+import TemplatesPanel from './TemplatesPanel';
+import BulkSend from './BulkSend';
 import { mergeClients } from '../utils/clientDirectory';
 import { loadClients } from '../utils/clientService';
 
-const STORAGE_KEY = 'vcvisagismo_wa_templates';
-
-const DEFAULT_TEMPLATES = [
-  {
-    id: 'birthday',
-    name: 'Aniversário',
-    emoji: '🎂',
-    text: `Olá, {nome}! 🎂🎉 Feliz aniversário! Que hoje seja um dia incrível, cheio de alegria e realizações. Aqui é o Vinicius Cavalcante, e quero te desejar tudo de melhor nessa data tão especial. Você merece muito! 🥳✨`,
-  },
-  {
-    id: 'followup',
-    name: 'Follow-up',
-    emoji: '💈',
-    text: `Olá, {nome}! Tudo bem? 😊 Aqui é o Vinicius Cavalcante. Faz um tempo que não te vejo por aqui e senti sua falta! Que tal agendar um horário e renovar o visual? Estou disponível para deixar você ainda mais incrível. ✂️💈`,
-  },
-  {
-    id: 'reminder',
-    name: 'Lembrete de Horário',
-    emoji: '⏰',
-    text: `Olá, {nome}! 😊 Aqui é o Vinicius Cavalcante. Passando para lembrar do seu horário confirmado. Qualquer dúvida, é só me chamar aqui. Te espero! ✂️`,
-  },
-];
-
-function loadTemplates() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? JSON.parse(stored) : DEFAULT_TEMPLATES;
-  } catch { return DEFAULT_TEMPLATES; }
-}
-
-function saveTemplates(templates) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
-}
+// Rascunhos sugeridos ao abrir a conversa pelo "Contatar" (editáveis antes de enviar).
+const DRAFTS = {
+  birthday: (nome) => `Olá, ${nome}! 🎂🎉 Feliz aniversário! Que hoje seja um dia incrível, cheio de alegria e realizações. Aqui é o Vinicius Cavalcante, e quero te desejar tudo de melhor nessa data tão especial. 🥳✨`,
+  followup: (nome) => `Olá, ${nome}! Tudo bem? 😊 Aqui é o Vinicius Cavalcante. Faz um tempo que não te vejo por aqui! Que tal agendar um horário e renovar o visual? ✂️💈`,
+};
 
 const daysSince = (date) => Math.floor((new Date() - new Date(date)) / 86400000);
 
@@ -57,14 +31,15 @@ const SUB_TABS = [
 export default function WhatsAppHub({ bookings }) {
   const [subTab, setSubTab] = useState('conversas');
 
-  /* ── Templates ── */
-  const [templates, setTemplates] = useState(loadTemplates);
-  const [editingId, setEditingId] = useState(null);
-  const [editText, setEditText]   = useState('');
+  const [openTarget, setOpenTarget] = useState(null);
+
+  /* ── Modelos da API Oficial (YCloud) ── */
+  const [templates, setTemplates] = useState([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [templatesError, setTemplatesError] = useState('');
 
   /* ── Configuração dos canais (API oficial + WhatsApp Web) ── */
   const [configLoading, setConfigLoading] = useState(true);
-  const [official, setOfficial] = useState({ configured: false, phoneNumberId: '', accessTokenPreview: '', apiVersion: 'v18.0' });
   const [web, setWeb] = useState({ configured: false, serviceUrl: '', serviceSecretPreview: '' });
   const [webConn, setWebConn] = useState({ status: 'disconnected', phone: null });
   const [webQr, setWebQr] = useState(null);
@@ -72,9 +47,6 @@ export default function WhatsAppHub({ bookings }) {
   const [webRetry, setWebRetry] = useState(0);
 
   const [ycloud, setYcloud] = useState({ configured: false, ready: false, apiKeyPreview: '', hasWebhookSecret: false, phoneNumber: '', webhookUrl: '' });
-  const [officialForm, setOfficialForm] = useState({ accessToken: '', phoneNumberId: '' });
-  const [officialSaving, setOfficialSaving] = useState(false);
-  const [officialMsg, setOfficialMsg] = useState('');
 
   const [agent, setAgent] = useState({ enabled: true, followups: true, hasApiKey: false, apiKeyPreview: '', ownerPhone: '', address: '', mapsUrl: '' });
   const [agentInfo, setAgentInfo] = useState({ ownerPhone: '', address: '', mapsUrl: '' });
@@ -87,16 +59,7 @@ export default function WhatsAppHub({ bookings }) {
   const [webSaving, setWebSaving] = useState(false);
   const [webMsg, setWebMsg] = useState('');
 
-  /* ── Canal usado no disparo em massa ── */
-  const [channel, setChannel] = useState('official');
-
-  /* ── Bulk send ── */
-  const [bulkSearch, setBulkSearch]         = useState('');
-  const [selected, setSelected]             = useState(new Set());
-  const [bulkTemplateId, setBulkTemplateId] = useState('');
-  const [bulkMessage, setBulkMessage]       = useState('');
-  const [sending, setSending]               = useState(false);
-  const [sendLog, setSendLog]               = useState(null);
+  const [sendLog, setSendLog] = useState(null);
 
   const [registered, setRegistered] = useState([]);
   useEffect(() => {
@@ -128,7 +91,6 @@ export default function WhatsAppHub({ bookings }) {
     try {
       const { ok, data } = await authFetch('/api/whatsapp-config');
       if (ok) {
-        setOfficial(data.official);
         setWeb(data.web);
         if (data.ycloud) setYcloud(data.ycloud);
         if (data.agent) {
@@ -178,24 +140,27 @@ export default function WhatsAppHub({ bookings }) {
     return () => { active = false; clearInterval(id); };
   }, [web.configured, webRetry]);
 
-  const saveOfficial = async () => {
-    if (!officialForm.accessToken.trim() || !officialForm.phoneNumberId.trim()) return;
-    setOfficialSaving(true);
-    setOfficialMsg('');
+  const loadTemplates = async () => {
+    setTemplatesLoading(true);
+    setTemplatesError('');
     try {
-      const { ok, data } = await authFetch('/api/whatsapp-config', {
-        method: 'POST',
-        body: JSON.stringify({ channel: 'official', ...officialForm }),
-      });
-      if (!ok) throw new Error(data.error || 'Falha ao salvar.');
-      setOfficialForm({ accessToken: '', phoneNumberId: '' });
-      setOfficialMsg('Credenciais salvas com sucesso.');
-      await loadConfig();
+      const { ok, data } = await authFetch('/api/whatsapp-send');
+      setTemplates(data.templates || []);
+      if (!ok || data.error) setTemplatesError(data.error || 'Não foi possível carregar os modelos.');
     } catch (err) {
-      setOfficialMsg(err.message);
+      setTemplatesError(err.message);
     } finally {
-      setOfficialSaving(false);
+      setTemplatesLoading(false);
     }
+  };
+
+  useEffect(() => {
+    if (ycloud.ready && (subTab === 'templates' || subTab === 'disparo')) void loadTemplates();
+  }, [ycloud.ready, subTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const contact = (client, kind) => {
+    setOpenTarget({ phone: client.phone, name: client.name, draft: DRAFTS[kind]((client.name || '').split(' ')[0]) });
+    setSubTab('conversas');
   };
 
   const saveWeb = async () => {
@@ -251,8 +216,6 @@ export default function WhatsAppHub({ bookings }) {
     finally { setWebSaving(false); }
   };
 
-  const isConnected = channel === 'official' ? official.configured : (web.configured && webConn.status === 'connected');
-
   /* ── Birthday / Follow-up ── */
   const birthdayToday = useMemo(() => {
     const now     = new Date();
@@ -272,88 +235,6 @@ export default function WhatsAppHub({ bookings }) {
       .filter(c => c.lastVisit && new Date(c.lastVisit) < cutoff)
       .sort((a, b) => new Date(a.lastVisit) - new Date(b.lastVisit));
   }, [clients]);
-
-  /* ── Bulk send handlers ── */
-  const filteredClients = useMemo(() =>
-    clients.filter(c =>
-      c.name.toLowerCase().includes(bulkSearch.toLowerCase()) ||
-      c.phone.includes(bulkSearch)
-    ),
-    [clients, bulkSearch]
-  );
-
-  const toggleClient = (phone) => {
-    const d = phone.replace(/\D/g, '');
-    setSelected(prev => {
-      const n = new Set(prev);
-      if (n.has(d)) n.delete(d); else n.add(d);
-      return n;
-    });
-  };
-
-  const toggleAll = () => {
-    const allDigits = filteredClients.map(c => c.phone.replace(/\D/g, ''));
-    const allChecked = allDigits.length > 0 && allDigits.every(d => selected.has(d));
-    if (allChecked) setSelected(new Set());
-    else setSelected(new Set(allDigits));
-  };
-
-  const handleTemplateChange = (id) => {
-    setBulkTemplateId(id);
-    const tpl = templates.find(t => t.id === id);
-    setBulkMessage(tpl ? tpl.text : '');
-  };
-
-  const sendBulk = async () => {
-    if (!isConnected || !selected.size || !bulkMessage.trim() || sending) return;
-    setSending(true);
-    setSendLog(null);
-    try {
-      const recipients = clients
-        .filter(c => selected.has(c.phone.replace(/\D/g, '')))
-        .map(client => ({
-          name: client.name,
-          phone: client.phone,
-          message: bulkMessage.replace(/\{nome\}/g, client.name),
-        }));
-      const endpoint = channel === 'official'
-        ? { url: '/api/whatsapp-send', body: { recipients } }
-        : { url: '/api/whatsapp-web', body: { action: 'send', recipients } };
-      const { ok, data } = await authFetch(endpoint.url, {
-        method: 'POST',
-        body: JSON.stringify(endpoint.body),
-      });
-      if (!ok) throw new Error(data.error || 'Falha no envio server-side.');
-      setSendLog(data.results || []);
-    } catch (err) {
-      setSendLog([{ name: 'Sistema', phone: '', ok: false, error: err.message }]);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  /* ── Template handlers ── */
-  const startEdit = (tpl) => { setEditingId(tpl.id); setEditText(tpl.text); };
-
-  const saveEdit = (id) => {
-    const updated = templates.map(t => t.id === id ? { ...t, text: editText } : t);
-    setTemplates(updated); saveTemplates(updated); setEditingId(null);
-  };
-
-  const resetTemplate = (id) => {
-    const def = DEFAULT_TEMPLATES.find(t => t.id === id);
-    if (!def) return;
-    const updated = templates.map(t => t.id === id ? { ...t, text: def.text } : t);
-    setTemplates(updated); saveTemplates(updated);
-    if (editingId === id) setEditingId(null);
-  };
-
-  const buildWaLink = (phone, name, templateId) => {
-    const tpl    = templates.find(t => t.id === templateId);
-    const digits = phone.replace(/\D/g, '');
-    const msg    = encodeURIComponent((tpl?.text || '').replace(/\{nome\}/g, name));
-    return `https://wa.me/55${digits}?text=${msg}`;
-  };
 
   const sentOk   = sendLog ? sendLog.filter(l => l.ok).length : 0;
   const sentFail = sendLog ? sendLog.filter(l => !l.ok).length : 0;
@@ -397,7 +278,7 @@ export default function WhatsAppHub({ bookings }) {
       </div>
 
       {subTab === 'conversas' && (
-        <WhatsAppConversations connected={agent.channel === 'official' ? ycloud.ready : (web.configured && webConn.status === 'connected')} />
+        <WhatsAppConversations connected={agent.channel === 'official' ? ycloud.ready : (web.configured && webConn.status === 'connected')} openTarget={openTarget} />
       )}
 
       {/* ── Atendimento automático (agente) ── */}
@@ -525,66 +406,6 @@ export default function WhatsAppHub({ bookings }) {
         <YcloudPanel ycloud={ycloud} agentChannel={agent.channel || 'web'} authFetch={authFetch} onChanged={loadConfig} />
       )}
 
-      {/* ── Conexão: API Oficial ── */}
-      {subTab === 'api' && (
-      <section>
-        <div className="flex items-center gap-3 mb-4">
-          <h2 className="text-xs font-semibold text-brand-400 uppercase tracking-widest">
-            API Oficial direto na Meta (só disparo em massa)
-          </h2>
-          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 ${official.configured ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
-            {official.configured ? <Wifi size={10} /> : <WifiOff size={10} />}
-            {configLoading ? 'Verificando...' : official.configured ? 'Configurado' : 'Não configurado'}
-          </span>
-        </div>
-
-        <div className="bg-blue-50 border border-blue-200 px-4 py-3 mb-4 text-xs text-blue-700 leading-relaxed">
-          Gratuito até 1.000 conversas/mês. Requer conta Meta Business verificada e número aprovado.
-          Sem risco de bloqueio — é a via recomendada para disparos em massa.
-        </div>
-
-        <div className="bg-white border border-brand-100 p-5 space-y-3">
-          {official.configured && (
-            <p className="text-xs text-brand-500">
-              Phone Number ID atual: <strong>{official.phoneNumberId}</strong> · Token: <code className="bg-warm-50 px-1">{official.accessTokenPreview}</code>
-            </p>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">Phone Number ID</p>
-              <input
-                type="text"
-                value={officialForm.phoneNumberId}
-                onChange={e => setOfficialForm(f => ({ ...f, phoneNumberId: e.target.value }))}
-                placeholder="Ex: 123456789012345"
-                className="input-field text-sm"
-              />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">Access Token</p>
-              <input
-                type="password"
-                value={officialForm.accessToken}
-                onChange={e => setOfficialForm(f => ({ ...f, accessToken: e.target.value }))}
-                placeholder="Token permanente da Meta"
-                className="input-field text-sm"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={saveOfficial}
-              disabled={officialSaving || !officialForm.accessToken.trim() || !officialForm.phoneNumberId.trim()}
-              className="btn-primary text-xs flex items-center gap-1.5 py-2 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Save size={13} /> {officialSaving ? 'Salvando...' : 'Salvar credenciais'}
-            </button>
-            {officialMsg && <p className="text-xs text-brand-500">{officialMsg}</p>}
-          </div>
-        </div>
-      </section>
-      )}
-
       {/* ── Conexão: WhatsApp Web ── */}
       {subTab === 'web' && (
       <section>
@@ -685,137 +506,16 @@ export default function WhatsAppHub({ bookings }) {
 
       {/* ── Disparo em Massa ── */}
       {subTab === 'disparo' && (
-      <section>
-        <h2 className="text-xs font-semibold text-brand-400 uppercase tracking-widest mb-4">
-          Disparo em Massa
-        </h2>
-
-        <div className="flex gap-2 mb-4">
-          <button
-            onClick={() => setChannel('official')}
-            className={`px-4 py-2 text-xs font-semibold tracking-widest uppercase border transition-all ${channel === 'official' ? 'bg-brand-900 text-white border-brand-900' : 'bg-white text-brand-500 border-brand-200 hover:border-brand-900'}`}
-          >
-            API Oficial
-          </button>
-          <button
-            onClick={() => setChannel('web')}
-            className={`px-4 py-2 text-xs font-semibold tracking-widest uppercase border transition-all ${channel === 'web' ? 'bg-brand-900 text-white border-brand-900' : 'bg-white text-brand-500 border-brand-200 hover:border-brand-900'}`}
-          >
-            WhatsApp Web
-          </button>
-        </div>
-
-        {!isConnected && (
-          <div className="bg-amber-50 border border-amber-200 px-4 py-3 mb-4 text-xs text-amber-700 flex items-center gap-2">
-            <span>⚠️</span>
-            <span>
-              {channel === 'official'
-                ? 'Configure a API Oficial acima para liberar o disparo em massa por esse canal.'
-                : 'Conecte o WhatsApp Web acima (escaneando o QR Code) para liberar o disparo em massa por esse canal.'}
-            </span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Destinatários */}
-          <div className="bg-white border border-brand-100 flex flex-col min-h-0">
-            <div className="px-4 pt-4 pb-3 border-b border-brand-50">
-              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-2">
-                Destinatários
-              </p>
-              <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-300 pointer-events-none" />
-                <input
-                  type="text"
-                  value={bulkSearch}
-                  onChange={e => setBulkSearch(e.target.value)}
-                  placeholder="Buscar cliente..."
-                  className="input-field pl-8 text-sm py-2"
-                />
-              </div>
-            </div>
-
-            <div className="overflow-y-auto max-h-64">
-              {filteredClients.length === 0 ? (
-                <p className="text-center text-brand-300 text-sm py-8">Nenhum cliente encontrado.</p>
-              ) : filteredClients.map(c => {
-                const d       = c.phone.replace(/\D/g, '');
-                const checked = selected.has(d);
-                return (
-                  <label
-                    key={d}
-                    className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-warm-50 transition-colors border-b border-brand-50 last:border-0 ${checked ? 'bg-warm-50' : ''}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleClient(c.phone)}
-                      className="w-4 h-4 accent-brand-900"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-brand-900 truncate">{c.name || '—'}</p>
-                      <p className="text-xs text-brand-400 truncate">{c.phone}</p>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-
-            <div className="px-4 py-3 border-t border-brand-50">
-              <button
-                onClick={toggleAll}
-                className="text-xs text-brand-500 hover:text-brand-900 font-semibold flex items-center gap-1.5 transition-colors"
-              >
-                <Users size={12} />
-                {filteredClients.length > 0 && filteredClients.every(c => selected.has(c.phone.replace(/\D/g, '')))
-                  ? 'Desmarcar todos'
-                  : `Selecionar todos (${filteredClients.length})`}
-              </button>
-            </div>
-          </div>
-
-          {/* Mensagem */}
-          <div className="bg-white border border-brand-100 p-4 flex flex-col gap-4">
-            <div>
-              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">Template</p>
-              <select
-                value={bulkTemplateId}
-                onChange={e => handleTemplateChange(e.target.value)}
-                className="input-field text-sm"
-              >
-                <option value="">— Selecione um template —</option>
-                {templates.map(t => (
-                  <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex-1 flex flex-col">
-              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">Mensagem</p>
-              <textarea
-                value={bulkMessage}
-                onChange={e => setBulkMessage(e.target.value)}
-                placeholder="Digite a mensagem ou selecione um template acima..."
-                className="input-field text-sm resize-none flex-1"
-                rows={6}
-              />
-              <p className="text-[10px] text-brand-300 mt-1">{bulkMessage.length} caracteres · Use <code className="bg-warm-50 px-1">{'{nome}'}</code> para o nome do cliente.</p>
-            </div>
-
-            <button
-              onClick={sendBulk}
-              disabled={!isConnected || !selected.size || !bulkMessage.trim() || sending}
-              className="btn-primary text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Send size={14} />
-              {sending
-                ? 'Enviando...'
-                : `Enviar para ${selected.size} contato${selected.size !== 1 ? 's' : ''}`}
-            </button>
-          </div>
-        </div>
-
-        {/* Log de envio */}
+      <>
+        <BulkSend
+          clients={clients}
+          templates={templates}
+          ycloudReady={ycloud.ready}
+          authFetch={authFetch}
+          onResult={setSendLog}
+          onGoToTemplates={() => setSubTab('templates')}
+          onGoToApi={() => setSubTab('api')}
+        />
         {sendLog && (
           <div className="mt-4 bg-white border border-brand-100">
             <div className="px-4 py-3 border-b border-brand-50 flex items-center justify-between">
@@ -828,9 +528,7 @@ export default function WhatsAppHub({ bookings }) {
             <div className="divide-y divide-brand-50 max-h-48 overflow-y-auto">
               {sendLog.map((l, i) => (
                 <div key={i} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className={l.ok ? 'text-green-500 font-bold' : 'text-red-400 font-bold'}>
-                    {l.ok ? '✓' : '✗'}
-                  </span>
+                  <span className={l.ok ? 'text-green-500 font-bold' : 'text-red-400 font-bold'}>{l.ok ? '✓' : '✗'}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-brand-900 truncate">{l.name}</p>
                     {!l.ok && <p className="text-xs text-red-400 truncate">{l.error}</p>}
@@ -841,64 +539,20 @@ export default function WhatsAppHub({ bookings }) {
             </div>
           </div>
         )}
-      </section>
+      </>
       )}
 
-      {/* ── Templates de Mensagem ── */}
+      {/* ── Modelos de mensagem (Meta) ── */}
       {subTab === 'templates' && (
-      <section>
-        <h2 className="text-xs font-semibold text-brand-400 uppercase tracking-widest mb-4">
-          Templates de Mensagem
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {templates.map(tpl => (
-            <div key={tpl.id} className="bg-white border border-brand-100 p-4 flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">{tpl.emoji}</span>
-                  <p className="font-semibold text-brand-900 text-sm">{tpl.name}</p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => resetTemplate(tpl.id)}
-                    title="Restaurar padrão"
-                    className="p-1.5 text-brand-300 hover:text-brand-700 transition-colors"
-                  >
-                    <RefreshCw size={12} />
-                  </button>
-                  {editingId === tpl.id ? (
-                    <>
-                      <button onClick={() => saveEdit(tpl.id)} className="p-1.5 text-green-600 hover:text-green-700 transition-colors">
-                        <Check size={14} />
-                      </button>
-                      <button onClick={() => setEditingId(null)} className="p-1.5 text-brand-400 hover:text-brand-700 transition-colors">
-                        <X size={14} />
-                      </button>
-                    </>
-                  ) : (
-                    <button onClick={() => startEdit(tpl)} className="p-1.5 text-brand-400 hover:text-brand-900 transition-colors">
-                      <Pencil size={13} />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {editingId === tpl.id ? (
-                <textarea
-                  value={editText}
-                  onChange={e => setEditText(e.target.value)}
-                  className="input-field text-xs leading-relaxed resize-none"
-                  rows={6}
-                />
-              ) : (
-                <p className="text-xs text-brand-500 leading-relaxed line-clamp-4">{tpl.text}</p>
-              )}
-
-              <p className="text-[10px] text-brand-300 mt-auto">Use <code className="bg-warm-50 px-1">{'{nome}'}</code> para o nome do cliente.</p>
-            </div>
-          ))}
-        </div>
-      </section>
+        <TemplatesPanel
+          ycloudReady={ycloud.ready}
+          templates={templates}
+          loading={templatesLoading}
+          error={templatesError}
+          authFetch={authFetch}
+          onReload={loadTemplates}
+          onGoToApi={() => setSubTab('api')}
+        />
       )}
 
       {/* ── Aniversariantes de Hoje ── */}
@@ -932,14 +586,9 @@ export default function WhatsAppHub({ bookings }) {
                       <td className="px-4 py-3 text-brand-500">{c.phone || '—'}</td>
                       <td className="px-4 py-3 text-brand-400">{d && m ? `${d}/${m}/${y}` : '—'}</td>
                       <td className="px-4 py-3 text-right">
-                        <a
-                          href={buildWaLink(c.phone, c.name, 'birthday')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-1.5 transition-colors"
-                        >
+                        <button type="button" onClick={() => contact(c, 'birthday')} className="inline-flex items-center gap-1.5 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-1.5 transition-colors">
                           <WaIcon /> Parabenizar
-                        </a>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -993,14 +642,9 @@ export default function WhatsAppHub({ bookings }) {
                       {c.lastVisit ? `${daysSince(c.lastVisit)}d` : '—'}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <a
-                        href={buildWaLink(c.phone, c.name, 'followup')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-1.5 transition-colors"
-                      >
+                      <button type="button" onClick={() => contact(c, 'followup')} className="inline-flex items-center gap-1.5 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-1.5 transition-colors">
                         <WaIcon /> Contatar
-                      </a>
+                      </button>
                     </td>
                   </tr>
                 ))}
