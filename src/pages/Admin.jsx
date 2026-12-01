@@ -2,11 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import Dashboard from '../components/Dashboard';
 import Agenda from '../components/Agenda';
 import ClientsList from '../components/ClientsList';
+import AvecPanel from '../components/AvecPanel';
 import StaffList from '../components/StaffList';
 import Reports from '../components/Reports';
 import WhatsAppHub from '../components/WhatsAppHub';
 import Contabilidade from '../components/Contabilidade';
-import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator } from 'lucide-react';
+import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator, CalendarCheck } from 'lucide-react';
 import { BUSINESS_HOURS, DAY_KEYS } from '../utils/constants';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -117,6 +118,7 @@ export default function Admin() {
     { id: 'whatsapp',      label: 'WhatsApp',       icon: <MessageCircle size={14} /> },
     { id: 'relatorios',    label: 'Relatórios',     icon: <TrendingUp    size={14} /> },
     { id: 'contabilidade', label: 'Contabilidade',  icon: <Calculator    size={14} /> },
+    { id: 'avec',          label: 'AVEC',           icon: <CalendarCheck size={14} /> },
   ];
   const isAdmin = role === 'admin';
   const ADMIN_ONLY_TABS = ['relatorios', 'contabilidade'];
@@ -217,6 +219,7 @@ export default function Admin() {
         'Carregando...',
         <Contabilidade bookings={bookings} />
       )}
+      {activeTab === 'avec' && <AvecPanel />}
 
       {/* Modal automático de confirmações do dia (dispara às 9h) */}
       {showDailyConfirm && (

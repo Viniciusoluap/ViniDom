@@ -1,33 +1,72 @@
+import crypto from 'node:crypto';
 import { getCalendarConfig, isCalendarConfigured } from './_calendar.js';
-import { getAdminClient, requireTeam, sendJson } from '../src/server/supabaseServer.js';
+import { reconcileCalendar } from './_reconcile.js';
+import { readSetting } from './_whatsapp.js';
+import { localNow } from '../src/server/agentUtils.js';
+import { getAdminClient, parseBody, requireTeam, sendJson } from '../src/server/supabaseServer.js';
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
-    return sendJson(res, 405, { error: 'Método não permitido.' });
-  }
-  const auth = await requireTeam(req);
-  if (auth.error) return sendJson(res, auth.status, { error: auth.error });
+const SITE_URL = 'https://vcvisagismo.com';
+const feedUrlFor = (token) => (token ? `${SITE_URL}/api/calendar-feed?k=${token}` : '');
 
-  const config = getCalendarConfig();
-  const supabase = getAdminClient();
-  if (!supabase) return sendJson(res, 503, { configured: false, error: 'Servidor de reservas não configurado.' });
-
-  const result = await supabase
-    .from('bookings')
-    .select('calendar_sync_status')
+async function statusPayload(supabase, config) {
+  const today = localNow().dateKey;
+  const result = await supabase.from('bookings')
+    .select('calendar_sync_status, date_key, calendar_sync_error')
     .neq('status', 'cancelled')
-    .limit(1000);
-  const counts = (result.data || []).reduce((acc, row) => {
+    .limit(5000);
+  const counts = {};
+  const upcoming = {};
+  let lastError = null;
+  for (const row of result.data || []) {
     const status = row.calendar_sync_status || 'pending';
-    acc[status] = (acc[status] || 0) + 1;
-    return acc;
-  }, {});
-
-  return sendJson(res, 200, {
+    counts[status] = (counts[status] || 0) + 1;
+    if (row.date_key >= today) {
+      upcoming[status] = (upcoming[status] || 0) + 1;
+      if (status === 'failed' && row.calendar_sync_error) lastError = row.calendar_sync_error;
+    }
+  }
+  const feed = (await readSetting(supabase, 'calendar_feed')) || {};
+  return {
     configured: isCalendarConfigured(config),
     required: config.required,
     calendarIdConfigured: Boolean(config.calendarId),
     counts,
-  });
+    upcoming,
+    lastError,
+    feedUrl: feedUrlFor(feed.token),
+  };
+}
+
+// Status do Google Agenda, "Sincronizar agora" e o link da agenda (.ics) para outros apps, como o Avec.
+export default async function handler(req, res) {
+  if (!['GET', 'POST'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST');
+    return sendJson(res, 405, { error: 'Método não permitido.' });
+  }
+  const auth = await requireTeam(req);
+  if (auth.error) return sendJson(res, auth.status, { error: auth.error });
+  const config = getCalendarConfig();
+  const supabase = getAdminClient();
+  if (!supabase) return sendJson(res, 503, { configured: false, error: 'Servidor de reservas não configurado.' });
+
+  if (req.method === 'POST') {
+    const body = parseBody(req) || {};
+    if (body.action === 'sync') {
+      if (!isCalendarConfigured(config)) return sendJson(res, 503, { error: 'Google Agenda não configurado no servidor.' });
+      try {
+        const summary = await reconcileCalendar(supabase, config, { limit: 40 });
+        return sendJson(res, 200, { summary, ...(await statusPayload(supabase, config)) });
+      } catch (error) {
+        return sendJson(res, 502, { error: error.message || 'Falha ao sincronizar.' });
+      }
+    }
+    if (body.action === 'feed') {
+      // Gera (ou troca) o link secreto da agenda. Trocar invalida o link antigo.
+      const token = crypto.randomBytes(24).toString('hex');
+      await supabase.from('integration_settings').upsert({ key: 'calendar_feed', value: { token }, updated_at: new Date().toISOString() });
+      return sendJson(res, 200, await statusPayload(supabase, config));
+    }
+    return sendJson(res, 400, { error: 'Ação inválida.' });
+  }
+  return sendJson(res, 200, await statusPayload(supabase, config));
 }

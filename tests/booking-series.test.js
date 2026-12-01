@@ -41,3 +41,13 @@ test('agendamento gerado pela série', () => {
   assert.equal(row.date_key, '2026-12-10');
   assert.equal(row.client_name, 'Ana');
 });
+
+test('feed .ics: evento com fuso, profissional e texto escapado', async () => {
+  const { buildIcs } = await import('../api/calendar-feed.js');
+  const ics = buildIcs([{ id: 'b1', services: [{ name: 'Barba' }], date_key: '2026-12-03', time_slot: 600, operational_duration: 30,
+    client_name: 'Ana; Souza', client_phone: '', professional_name: 'Cassiano', status: 'confirmed' }], { now: new Date('2026-12-01T00:00:00Z') });
+  assert.match(ics, /DTSTART;TZID=America\/Fortaleza:20261203T100000/);
+  assert.match(ics, /DTEND;TZID=America\/Fortaleza:20261203T103000/);
+  assert.match(ics, /SUMMARY:Ana\\; Souza — Barba · Cassiano/);
+  assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
+});
