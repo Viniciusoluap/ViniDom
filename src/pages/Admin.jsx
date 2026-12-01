@@ -199,7 +199,7 @@ export default function Admin() {
       )}
       {activeTab === 'clientes' && renderBookingsTab(
         'Carregando clientes...',
-        <ClientsList bookings={bookings} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone showSpent={isAdmin} />
+        <ClientsList bookings={bookings} staff={staff} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone showSpent={isAdmin} />
       )}
       {activeTab === 'funcionarios' && renderBookingsTab(
         'Carregando funcionários...',
