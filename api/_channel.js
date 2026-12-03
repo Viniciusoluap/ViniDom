@@ -2,9 +2,12 @@ import { getAgentSettings, getWebConfig, sendViaService } from './_whatsapp.js';
 import { getYcloudConfig, isYcloudReady, sendYcloudTemplate, sendYcloudText } from './_ycloud.js';
 
 // Por onde a Vicky fala: API Oficial (YCloud) quando escolhida e configurada; senão, WhatsApp Web (Railway).
-export async function getChannel(supabase, settings = null) {
+// purpose 'reminders': lembretes automáticos podem sair por outro canal (ex.: WhatsApp Web enquanto
+// os modelos da Meta não são aprovados), sem mudar por onde a Vicky responde.
+export async function getChannel(supabase, settings = null, { purpose = 'replies' } = {}) {
   const agent = settings || await getAgentSettings(supabase);
-  if (agent.channel === 'official') {
+  const wanted = purpose === 'reminders' && agent.remindersChannel ? agent.remindersChannel : agent.channel;
+  if (wanted === 'official') {
     const config = await getYcloudConfig(supabase);
     if (isYcloudReady(config)) return { type: 'official', config };
   }
