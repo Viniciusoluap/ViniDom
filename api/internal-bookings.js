@@ -1,7 +1,7 @@
 import { createBooking } from './bookings.js';
 import { getCalendarBusySlots, getCalendarConfig, isCalendarConfigured } from './_calendar.js';
 import { getAdminClient, parseBody, requireTeam, sendJson } from '../src/server/supabaseServer.js';
-import { localNow } from '../src/server/agentUtils.js';
+import { isOpenDay, localNow } from '../src/server/agentUtils.js';
 import { SERVICES } from '../src/utils/constants.js';
 import { getDurationTotals } from '../src/utils/bookingDuration.js';
 import { getTeamSlots } from '../src/utils/availability.js';
@@ -67,6 +67,12 @@ export default async function handler(req, res) {
   if (!professional) return sendJson(res, 400, { error: 'Escolha o profissional.' });
   if (!isDateKey(input.dateKey) || input.dateKey < localNow().dateKey) {
     return sendJson(res, 400, { error: 'Data inválida ou anterior a hoje.' });
+  }
+
+  // Domingo e segunda o salão fecha: nem a equipe marca.
+  if (!isOpenDay(input.dateKey)) {
+    if (req.method === 'GET') return sendJson(res, 200, { slots: [], closed: true });
+    return sendJson(res, 400, { error: 'O salão não abre neste dia (domingo e segunda).' });
   }
 
   let day;

@@ -82,7 +82,7 @@ export default function CalendarPicker({ selected, onSelect }) {
       </div>
 
       <p className="mt-4 text-xs text-brand-300 text-center tracking-wide">
-        Fechado: Terças e Domingos
+        Fechado: Domingos e Segundas
       </p>
     </div>
   );

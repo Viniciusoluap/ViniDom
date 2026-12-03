@@ -14,9 +14,10 @@ test('semanal, quinzenal e mensal geram as datas certas', () => {
 });
 
 test('diário pula os dias em que o salão fecha', () => {
-  const dates = occurrenceDates({ start_date: '2026-12-05', recurrence: 'daily' }, '2026-12-05', '2026-12-08');
+  const dates = occurrenceDates({ start_date: '2026-12-05', recurrence: 'daily' }, '2026-12-05', '2026-12-09');
   assert.ok(!dates.includes('2026-12-06'), 'domingo fechado');
-  assert.ok(dates.includes('2026-12-05') && dates.includes('2026-12-07'));
+  assert.ok(!dates.includes('2026-12-07'), 'segunda fechada');
+  assert.ok(dates.includes('2026-12-05') && dates.includes('2026-12-08'), 'sábado e terça abertos');
 });
 
 test('horizonte: pausa 90 dias, cliente 60, respeitando a data final', () => {

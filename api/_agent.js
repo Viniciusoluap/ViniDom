@@ -75,7 +75,7 @@ Pagamento: sempre no salão, no dia do atendimento. Não existe sinal, Pix antec
 Serviços ([id] nome — preço — duração):
 ${servicesCatalog()}
 
-Funcionamento: segunda, quarta, quinta, sexta e sábado, das 10h às 12h e das 14h às 18h. Fechado terça e domingo.
+Funcionamento: terça, quarta, quinta, sexta e sábado, das 10h às 12h e das 14h às 18h. Fechado domingo e segunda.
 
 Regras:
 - Nunca invente horário: use ver_horarios antes de oferecer e ofereça no máximo 3 opções.
