@@ -22,6 +22,8 @@ const DEBOUNCE_MS = 5000;
 const MAX_MESSAGE_AGE_S = 5 * 60;
 const MAX_MEDIA_BYTES = 3 * 1024 * 1024; // acima disso o painel mostra só o aviso (limite de envio para a Vercel)
 const silentLogger = pino({ level: 'silent' });
+// Avisos e erros da biblioteca (ex.: falha ao decifrar mensagem) aparecem no log do Railway.
+const baileysLogger = pino({ level: process.env.BAILEYS_LOG_LEVEL || 'warn' });
 
 if (!SERVICE_SECRET) {
   console.error('SERVICE_SECRET não definido. Configure essa variável de ambiente antes de iniciar o serviço.');
@@ -74,6 +76,39 @@ function rememberSent(id) {
   if (botSentIds.size > 5000) botSentIds.delete(botSentIds.values().next().value);
 }
 
+// Mensagens enviadas recentemente: o WhatsApp do cliente pode pedir reenvio (evita o "Aguardando mensagem").
+const sentStore = new Map();
+function storeSent(msg) {
+  if (!msg?.key?.id || !msg.message) return;
+  sentStore.set(msg.key.id, msg.message);
+  if (sentStore.size > 3000) sentStore.delete(sentStore.keys().next().value);
+}
+
+// Contatos no formato novo do WhatsApp (@lid) não trazem o telefone no endereço: busca no mapa LID → telefone.
+const PN_SUFFIX = '@s.whatsapp.net';
+const digitsOfPn = (jid) => (jid && jid.endsWith(PN_SUFFIX) ? jid.split('@')[0].split(':')[0] : null);
+const lidPhones = new Map();
+
+async function phoneFromKey(key) {
+  const candidates = [key.remoteJid, key.remoteJidAlt, key.senderPn, key.participantAlt, key.participantPn];
+  const direct = candidates.map(digitsOfPn).find(Boolean);
+  const lid = [key.remoteJid, key.participant].find((jid) => jid && jid.endsWith('@lid'));
+  if (direct) {
+    if (lid) lidPhones.set(lid, direct);
+    return direct;
+  }
+  if (!lid) return null;
+  if (lidPhones.has(lid)) return lidPhones.get(lid);
+  try {
+    const pn = await sock?.signalRepository?.lidMapping?.getPNForLID(lid);
+    const digits = digitsOfPn(pn);
+    if (digits) lidPhones.set(lid, digits);
+    return digits;
+  } catch {
+    return null;
+  }
+}
+
 async function resolveJid(digits) {
   const fallback = `55${digits}@s.whatsapp.net`;
   try {
@@ -88,7 +123,9 @@ async function sendText(jid, text) {
   // Registra o ID antes de enviar: o eco da própria mensagem chega antes do retorno do sendMessage.
   const messageId = generateMessageIDV2(sock.user?.id);
   rememberSent(messageId);
-  return sock.sendMessage(jid, { text }, { messageId });
+  const sent = await sock.sendMessage(jid, { text }, { messageId });
+  storeSent(sent);
+  return sent;
 }
 
 function unwrap(message) {
@@ -148,11 +185,6 @@ function isPrivateChat(jid) {
   return Boolean(jid) && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
 }
 
-function phoneFromKey(key) {
-  const candidates = [key.remoteJid, key.senderPn, key.remoteJidAlt, key.participantPn];
-  const pn = candidates.find((jid) => jid && jid.endsWith('@s.whatsapp.net'));
-  return pn ? pn.split('@')[0].split(':')[0] : null;
-}
 
 async function callAgent(payload) {
   const response = await fetch(AGENT_WEBHOOK_URL, {
@@ -161,6 +193,7 @@ async function callAgent(payload) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(75_000),
   });
+  if (!response.ok) console.error('[agent] Vercel respondeu', response.status, 'para', payload.type);
   return response.json().catch(() => ({}));
 }
 
@@ -190,9 +223,14 @@ async function flush(jid) {
   await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
 
-function handleIncoming(msg, type) {
+async function handleIncoming(msg, type) {
   const jid = msg.key?.remoteJid;
-  if (!msg.message || !isPrivateChat(jid)) return;
+  if (!isPrivateChat(jid)) return;
+  if (!msg.message) {
+    // Mensagem que não pôde ser decifrada: antes era descartada em silêncio.
+    if (msg.messageStubType) console.warn('[agent] Mensagem sem conteúdo de', jid, 'stub', msg.messageStubType, msg.messageStubParameters || '');
+    return;
+  }
   const ts = msg.messageTimestamp;
   const sentAt = typeof ts === 'object' && ts !== null ? Number(ts.toNumber?.() ?? ts.low ?? 0) : Number(ts || 0);
   const ageSeconds = Math.floor(Date.now() / 1000) - sentAt;
@@ -203,14 +241,17 @@ function handleIncoming(msg, type) {
 
   if (msg.key.fromMe) {
     if (botSentIds.has(msg.key.id)) return;
-    const phone = phoneFromKey(msg.key);
+    const phone = await phoneFromKey(msg.key);
     if (media) enqueue(jid, () => forwardMedia(msg, media, { jid, phone, fromMe: true }));
     else enqueue(jid, () => callAgent({ type: 'human_reply', jid, phone, text }));
     return;
   }
-  if (type !== 'notify') return;
+  // "append" chega logo depois de uma reconexão; mensagens recentes também precisam ser atendidas.
+  if (type !== 'notify' && type !== 'append') return;
 
-  const entry = pending.get(jid) || { texts: [], captions: [], media: [], name: msg.pushName || '', phone: phoneFromKey(msg.key) };
+  const phone = await phoneFromKey(msg.key);
+  const entry = pending.get(jid) || { texts: [], captions: [], media: [], name: msg.pushName || '', phone };
+  if (!entry.phone && phone) entry.phone = phone;
   if (msg.pushName) entry.name = msg.pushName;
   if (media) {
     // O arquivo entra na fila antes da resposta, para aparecer na ordem certa no painel.
@@ -243,19 +284,27 @@ async function connectToWhatsApp() {
   sock = makeWASocket({
     version,
     auth: state,
-    logger: pino({ level: 'silent' }),
+    logger: baileysLogger,
     printQRInTerminal: false,
+    syncFullHistory: false,
+    markOnlineOnConnect: false, // o celular continua recebendo as notificações normalmente
+    getMessage: async (key) => sentStore.get(key.id),
   });
 
   sock.ev.on('creds.update', saveCreds);
 
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     for (const msg of messages || []) {
-      try {
-        handleIncoming(msg, type);
-      } catch (err) {
-        console.error('[agent] Mensagem ignorada:', err.message);
-      }
+      handleIncoming(msg, type).catch((err) => console.error('[agent] Mensagem ignorada:', err.message));
+    }
+  });
+
+  // Guarda o telefone de cada contato @lid assim que o WhatsApp informa.
+  sock.ev.on('lid-mapping.update', (update) => {
+    const pairs = Array.isArray(update) ? update : [update];
+    for (const pair of pairs) {
+      const digits = digitsOfPn(pair?.pn);
+      if (pair?.lid && digits) lidPhones.set(pair.lid, digits);
     }
   });
 

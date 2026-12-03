@@ -17,13 +17,13 @@ const config = {
   required: true,
 };
 
-const monday = new Date(2026, 7, 24);
-const tuesday = new Date(2026, 7, 25);
+const openDay = new Date(2026, 7, 25); // terça (aberto)
+const closedMonday = new Date(2026, 7, 24); // segunda (fechado)
 const sunday = new Date(2026, 7, 23);
 
 function available(overrides = {}) {
   return getAvailableSlots({
-    date: monday,
+    date: openDay,
     totalDuration: 30,
     services: [corte],
     bookedSlots: [],
@@ -73,11 +73,11 @@ test('evento usa duração operacional e mantém duração comercial na descriç
 });
 
 test('dias fechados não oferecem horários', () => {
-  assert.deepEqual(available({ date: tuesday }), []);
+  assert.deepEqual(available({ date: closedMonday }), []);
   assert.deepEqual(available({ date: sunday }), []);
 });
 
-test('segunda-feira respeita abertura, almoço e fechamento', () => {
+test('terça-feira respeita abertura, almoço e fechamento', () => {
   const slots = available();
   assert.equal(slots[0], 10 * 60);
   assert.equal(slots.at(-1), 17 * 60 + 30);
@@ -132,7 +132,7 @@ test('entradas sem data ou duração retornam lista vazia', () => {
 test('consulta combina banco e calendário quando ambos respondem', async () => {
   const statuses = [];
   const result = await loadAvailability({
-    date: monday,
+    date: openDay,
     loadDatabaseSlots: async () => [{ timeSlot: 600, totalDuration: 30 }],
     loadCalendarSlots: async () => [{ timeSlot: 840, totalDuration: 60 }],
     onStatus: state => statuses.push(state.status),
@@ -146,7 +146,7 @@ test('consulta combina banco e calendário quando ambos respondem', async () => 
 
 test('listas vazias são sucesso legítimo', async () => {
   const result = await loadAvailability({
-    date: monday,
+    date: openDay,
     loadDatabaseSlots: async () => [],
     loadCalendarSlots: async () => [],
   });
@@ -158,7 +158,7 @@ for (const source of ['banco', 'calendário']) {
     const failure = async () => { throw new Error('indisponível'); };
     const success = async () => [{ timeSlot: 600, totalDuration: 30 }];
     const result = await loadAvailability({
-      date: monday,
+      date: openDay,
       loadDatabaseSlots: source === 'banco' ? failure : success,
       loadCalendarSlots: source === 'calendário' ? failure : success,
     });
@@ -173,8 +173,8 @@ test('nova tentativa remove o erro depois de uma consulta bem-sucedida', async (
     if (attempts === 1) throw new Error('falha temporária');
     return [{ timeSlot: 600, totalDuration: 30 }];
   };
-  const first = await loadAvailability({ date: monday, loadDatabaseSlots: database, loadCalendarSlots: async () => [] });
-  const retry = await loadAvailability({ date: monday, loadDatabaseSlots: database, loadCalendarSlots: async () => [] });
+  const first = await loadAvailability({ date: openDay, loadDatabaseSlots: database, loadCalendarSlots: async () => [] });
+  const retry = await loadAvailability({ date: openDay, loadDatabaseSlots: database, loadCalendarSlots: async () => [] });
   assert.equal(first.status, 'error');
   assert.equal(retry.status, 'success');
   assert.equal(attempts, 2);
@@ -186,7 +186,7 @@ test('resposta antiga é ignorada após troca de data ou desmontagem', async () 
   let resolveDatabase;
   const pendingDatabase = new Promise(resolve => { resolveDatabase = resolve; });
   const request = loadAvailability({
-    date: monday,
+    date: openDay,
     loadDatabaseSlots: () => pendingDatabase,
     loadCalendarSlots: async () => [],
     isCurrent: () => current,

@@ -39,7 +39,7 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
         const response = await fetch(`/api/internal-bookings?${query}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Não foi possível consultar os horários.');
-        if (active) setAvailability({ status: 'success', slots: result.slots || [] });
+        if (active) setAvailability({ status: 'success', slots: result.slots || [], closed: Boolean(result.closed) });
       } catch (err) {
         if (active) setAvailability({ status: 'error', slots: [], message: err.message });
       }
@@ -130,7 +130,8 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
           </div>
           {availability.status === 'loading' && <p className="text-xs text-brand-400">Consultando horários...</p>}
           {availability.status === 'error' && <p className="text-xs text-red-700">{availability.message || 'Não foi possível consultar os horários.'} Tente novamente.</p>}
-          {availability.status === 'success' && !availableSlots.length && <p className="text-xs text-amber-700">Nenhum horário livre para {professional} nesta data (agenda das 9h às 19h, com 10 min entre atendimentos). Escolha outra data ou profissional.</p>}
+          {availability.status === 'success' && availability.closed && <p className="text-xs text-amber-700">O salão não abre neste dia (domingo e segunda). Escolha outra data.</p>}
+          {availability.status === 'success' && !availability.closed && !availableSlots.length && <p className="text-xs text-amber-700">Nenhum horário livre para {professional} nesta data (agenda das 9h às 19h, com 10 min entre atendimentos). Escolha outra data ou profissional.</p>}
           {availability.status === 'idle' && <p className="text-xs text-brand-400">Escolha serviço, profissional e data para ver os horários.</p>}
           {serviceIds.length > 0 && <p className="text-sm text-brand-500">{commercialDuration} min · {formatPrice(services.reduce((sum, service) => sum + service.price, 0))}</p>}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

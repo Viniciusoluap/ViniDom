@@ -50,13 +50,13 @@ export default function Footer() {
             <h3 className="text-white text-xs tracking-widest uppercase mb-5 font-medium">Horários</h3>
             <ul className="space-y-2 text-xs">
               <li className="flex justify-between">
-                <span>Seg, Qua – Sex</span><span className="text-white">10:00–18:00</span>
+                <span>Terça – Sexta</span><span className="text-white">10:00–18:00</span>
               </li>
               <li className="flex justify-between">
                 <span>Sábado</span><span className="text-white">10:00–18:00</span>
               </li>
               <li className="flex justify-between">
-                <span>Terça</span><span className="text-red-400">Fechado</span>
+                <span>Segunda</span><span className="text-red-400">Fechado</span>
               </li>
               <li className="flex justify-between">
                 <span>Domingo</span><span className="text-red-400">Fechado</span>
