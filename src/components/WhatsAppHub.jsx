@@ -15,6 +15,8 @@ const DRAFTS = {
   followup: (nome) => `Olá, ${nome}! Tudo bem? 😊 Aqui é o Vinicius Cavalcante. Faz um tempo que não te vejo por aqui! Que tal agendar um horário e renovar o visual? ✂️💈`,
 };
 
+const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+
 const daysSince = (date) => Math.floor((new Date() - new Date(date)) / 86400000);
 
 const SUB_TABS = [
@@ -119,7 +121,7 @@ export default function WhatsAppHub({ bookings }) {
       try {
         const { ok, data } = await authFetch('/api/whatsapp-web?action=status');
         if (active) {
-          setWebConn({ status: ok ? data.status : 'unreachable', phone: data.phone || null });
+          setWebConn({ status: ok ? data.status : 'unreachable', phone: data.phone || null, stats: data.stats || null });
           setWebStatusError(data.error || (!ok ? 'Não foi possível consultar o serviço.' : ''));
         }
         if (active && ok && data.status === 'qr_pending') {
@@ -470,6 +472,18 @@ export default function WhatsAppHub({ bookings }) {
 
           {web.configured && webConn.status === 'connecting' && (
             <p className="text-xs text-brand-400 flex items-center gap-2"><RefreshCw size={13} className="animate-spin" /> Conectando ao serviço...</p>
+          )}
+
+          {web.configured && webConn.stats && (
+            <div className="text-xs text-brand-500 bg-warm-50 border border-brand-100 p-3 space-y-0.5">
+              <p className="font-semibold text-brand-900">Diagnóstico desde a última conexão</p>
+              <p>Conectado em: {fmtWhen(webConn.stats.connectedAt)}</p>
+              <p>Mensagens de clientes recebidas: <strong>{webConn.stats.inboundCount}</strong> · última: {fmtWhen(webConn.stats.lastInboundAt)}</p>
+              <p>Mensagens digitadas no celular vistas: última {fmtWhen(webConn.stats.lastOwnAt)}</p>
+              <p className={webConn.stats.undecryptable ? 'text-red-700 font-semibold' : ''}>
+                Mensagens que o serviço não conseguiu ler: {webConn.stats.undecryptable}{webConn.stats.undecryptable ? ` · última: ${fmtWhen(webConn.stats.lastUndecryptableAt)}` : ''}
+              </p>
+            </div>
           )}
 
           {web.configured && webStatusError && (

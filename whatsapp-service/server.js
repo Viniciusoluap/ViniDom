@@ -68,6 +68,9 @@ let latestQr = null;
 let connectionState = 'connecting'; // connecting | qr_pending | connected | disconnected
 let connectedPhone = null;
 
+// Diagnóstico para o painel: o que chegou e o que não deu para ler.
+const stats = { connectedAt: null, lastInboundAt: null, lastOwnAt: null, inboundCount: 0, undecryptable: 0, lastUndecryptableAt: null };
+
 // IDs das mensagens enviadas por este serviço: as demais mensagens "fromMe" foram digitadas no celular.
 const botSentIds = new Set();
 function rememberSent(id) {
@@ -228,7 +231,11 @@ async function handleIncoming(msg, type) {
   if (!isPrivateChat(jid)) return;
   if (!msg.message) {
     // Mensagem que não pôde ser decifrada: antes era descartada em silêncio.
-    if (msg.messageStubType) console.warn('[agent] Mensagem sem conteúdo de', jid, 'stub', msg.messageStubType, msg.messageStubParameters || '');
+    if (msg.messageStubType) {
+      stats.undecryptable += 1;
+      stats.lastUndecryptableAt = new Date().toISOString();
+      console.warn('[agent] Mensagem sem conteúdo de', jid, 'stub', msg.messageStubType, msg.messageStubParameters || '');
+    }
     return;
   }
   const ts = msg.messageTimestamp;
@@ -241,6 +248,7 @@ async function handleIncoming(msg, type) {
 
   if (msg.key.fromMe) {
     if (botSentIds.has(msg.key.id)) return;
+    stats.lastOwnAt = new Date().toISOString();
     const phone = await phoneFromKey(msg.key);
     if (media) enqueue(jid, () => forwardMedia(msg, media, { jid, phone, fromMe: true }));
     else enqueue(jid, () => callAgent({ type: 'human_reply', jid, phone, text }));
@@ -249,6 +257,8 @@ async function handleIncoming(msg, type) {
   // "append" chega logo depois de uma reconexão; mensagens recentes também precisam ser atendidas.
   if (type !== 'notify' && type !== 'append') return;
 
+  stats.inboundCount += 1;
+  stats.lastInboundAt = new Date().toISOString();
   const phone = await phoneFromKey(msg.key);
   const entry = pending.get(jid) || { texts: [], captions: [], media: [], name: msg.pushName || '', phone };
   if (!entry.phone && phone) entry.phone = phone;
@@ -320,6 +330,7 @@ async function connectToWhatsApp() {
     if (connection === 'open') {
       latestQr = null;
       connectionState = 'connected';
+      stats.connectedAt = new Date().toISOString();
       connectedPhone = sock?.user?.id?.split(':')[0] || null;
       console.log('[whatsapp-web] Conectado como', connectedPhone);
     }
@@ -353,7 +364,7 @@ app.use((req, res, next) => {
 });
 
 app.get('/status', (req, res) => {
-  res.json({ status: connectionState, phone: connectedPhone });
+  res.json({ status: connectionState, phone: connectedPhone, stats });
 });
 
 app.get('/qr', async (req, res) => {

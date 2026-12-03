@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     if (!['connecting', 'qr_pending', 'connected', 'disconnected'].includes(result.data.status)) {
       return sendJson(res, 200, { configured: true, status: 'unreachable', error: 'O serviço respondeu sem um estado de conexão válido.' });
     }
-    return sendJson(res, 200, { configured: true, status: result.data.status || 'unknown', phone: result.data.phone || null });
+    return sendJson(res, 200, { configured: true, status: result.data.status || 'unknown', phone: result.data.phone || null, stats: result.data.stats || null });
   }
 
   if (!configured) return sendJson(res, 503, { error: 'WhatsApp Web não configurado no servidor.' });
