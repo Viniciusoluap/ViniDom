@@ -367,6 +367,7 @@ export default function WhatsAppConversations({ connected, openTarget = null }) 
                       {style.label && <p className="text-[10px] font-semibold uppercase tracking-widest opacity-70 mb-0.5">{style.label}</p>}
                       {message.media && <MediaBlock media={message.media} />}
                       {visibleText(message)}
+                      {message.deliveryError && <p className="text-[11px] font-semibold text-red-200 bg-red-700/80 px-1.5 py-0.5 mt-1">Não entregue: {message.deliveryError}</p>}
                       <p className="text-[10px] opacity-60 text-right mt-1">{formatWhen(message.createdAt)}</p>
                     </div>
                   </div>

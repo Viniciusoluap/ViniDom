@@ -107,7 +107,7 @@ export function pendingFrom(rows, now = Date.now()) {
   return { firstId: pending[0]?.id || null, lastId: pending[pending.length - 1]?.id || null, parts: { text: texts.join('\n'), captions, media } };
 }
 
-async function answer(supabase, config, { chatJid, phoneDigits, contactName, messageId }) {
+async function answer(supabase, config, { chatJid, phoneDigits, contactName, messageId, waId }) {
   await sleep(DEBOUNCE_MS);
   const settings = await getAgentSettings(supabase);
   if (!settings.enabled || !settings.apiKey || settings.channel !== 'official') return;
@@ -138,8 +138,8 @@ async function answer(supabase, config, { chatJid, phoneDigits, contactName, mes
       });
     }
     if (!reply) return;
-    await sendYcloudText(config, phoneDigits, reply);
-    await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'assistant', content: reply });
+    const sent = await sendYcloudText(config, waId || phoneDigits, reply);
+    await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'assistant', content: reply, wamid: sent?.wamid || sent?.id || null });
   } catch (error) {
     console.error('[ycloud] Falha no atendimento:', error?.status || '', error?.message);
   } finally {
@@ -154,13 +154,15 @@ async function handleInbound(supabase, config, message) {
   const parsed = parseMessage(message);
   if (!parsed.text && !parsed.media) return null;
 
+  const waId = String(message.from || '').trim() || null;
   await supabase.from('agent_chats').upsert({
-    chat_jid: chatJid, phone_digits: phoneDigits, updated_at: new Date().toISOString(), ...(contactName ? { contact_name: contactName } : {}),
+    chat_jid: chatJid, phone_digits: phoneDigits, updated_at: new Date().toISOString(),
+    ...(contactName ? { contact_name: contactName } : {}), ...(waId ? { wa_id: waId } : {}),
   });
   await ensureClientRegistered(supabase, { phoneDigits, pushName: contactName });
   const messageId = await storeIncoming(supabase, config, { chatJid, phoneDigits, parsed, role: 'user', source: 'client' });
   if (!phoneDigits) return null; // sem telefone não há como responder
-  return () => answer(supabase, config, { chatJid, phoneDigits, contactName, messageId });
+  return () => answer(supabase, config, { chatJid, phoneDigits, contactName, messageId, waId });
 }
 
 // Mensagem enviada pelo aplicativo WhatsApp Business do salão: alguém assumiu a conversa.
@@ -180,6 +182,19 @@ export async function dispatchEvent(supabase, config, event) {
   }
   if (event.type === 'whatsapp.inbound_message.received' && event.whatsappInboundMessage) {
     return handleInbound(supabase, config, event.whatsappInboundMessage);
+  }
+  // Status de entrega: quando a Meta recusa, o motivo aparece na conversa do painel.
+  if (event.type === 'whatsapp.message.updated' && event.whatsappMessage) {
+    const msg = event.whatsappMessage;
+    if (msg.status === 'failed') {
+      const reason = [msg.errorCode, msg.errorMessage].filter(Boolean).join(' · ') || 'falha na entrega';
+      console.error('[ycloud] Mensagem não entregue:', msg.to, reason);
+      const ids = [msg.wamid, msg.id].filter((v) => typeof v === 'string' && /^[\w.=:-]+$/.test(v));
+      if (ids.length) {
+        await supabase.from('agent_messages').update({ delivery_error: reason.slice(0, 300) }).in('wamid', ids);
+      }
+    }
+    return null;
   }
   if (event.type === 'whatsapp.smb.message.echoes' && event.whatsappMessage) {
     await handleAppEcho(supabase, config, event.whatsappMessage);
