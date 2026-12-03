@@ -381,7 +381,7 @@ export default function WhatsAppConversations({ connected, openTarget = null }) 
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-                placeholder={connected ? 'Escreva sua resposta... (a Vicky pausa nesta conversa por 12h)' : 'Conecte o WhatsApp Web para responder pelo painel'}
+                placeholder={connected ? 'Escreva sua resposta... (a Vicky pausa nesta conversa por 12h)' : 'Conecte a API Oficial (YCloud) para responder pelo painel'}
                 disabled={!connected || busy}
                 rows={2}
                 className="input-field text-sm resize-none flex-1 disabled:opacity-50"

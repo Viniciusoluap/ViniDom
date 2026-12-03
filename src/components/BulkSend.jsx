@@ -71,7 +71,7 @@ export default function BulkSend({ clients, templates, ycloudReady, authFetch, o
   return (
     <section>
       <h2 className="text-xs font-semibold text-brand-400 uppercase tracking-widest mb-2">Disparo em Massa</h2>
-      <p className="text-xs text-brand-400 mb-4">Sai pela API Oficial (YCloud), sem risco de bloqueio do número. A Vicky continua atendendo pelo WhatsApp Web.</p>
+      <p className="text-xs text-brand-400 mb-4">Sai pela API Oficial (YCloud), sem risco de bloqueio do número.</p>
 
       {!ycloudReady && (
         <div className="bg-amber-50 border border-amber-200 px-4 py-3 mb-4 text-xs text-amber-700">
