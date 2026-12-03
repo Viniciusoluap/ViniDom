@@ -34,7 +34,7 @@ function result(status, payload) {
   return { status, payload };
 }
 
-export async function createBookingRecord(body) {
+export async function createBookingRecord(body, { rpcName = 'create_public_booking_v2' } = {}) {
   if (!validBookingBody(body)) return result(400, { error: 'Dados de agendamento inválidos.' });
 
   const supabase = getAdminClient();
@@ -46,7 +46,7 @@ export async function createBookingRecord(body) {
   }
 
   const bookingId = crypto.randomUUID();
-  const rpc = await supabase.rpc('create_public_booking_v2', {
+  const rpc = await supabase.rpc(rpcName, {
     p_id: bookingId,
     p_services: body.services,
     p_date: body.date,
@@ -124,8 +124,8 @@ export async function createBookingRecord(body) {
   });
 }
 
-export async function createBooking(body, res) {
-  const { status, payload } = await createBookingRecord(body);
+export async function createBooking(body, res, options) {
+  const { status, payload } = await createBookingRecord(body, options);
   return sendJson(res, status, payload);
 }
 

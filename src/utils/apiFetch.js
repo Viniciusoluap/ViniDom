@@ -27,8 +27,9 @@ export const RECURRENCE_OPTIONS = [
 
 export const recurrenceLabel = (value) => RECURRENCE_OPTIONS.find((o) => o.value === value)?.label || value;
 
-// Horários de 10 em 10 minutos, das 7h às 21h.
-export const TIME_OPTIONS = Array.from({ length: (21 - 7) * 6 + 1 }, (_, i) => 7 * 60 + i * 10);
+// Horários de 10 em 10 minutos. O dia vai das 9h às 19h: nada começa às 19h.
+export const TIME_OPTIONS = Array.from({ length: (19 - 9) * 6 + 1 }, (_, i) => 9 * 60 + i * 10);
+export const START_OPTIONS = TIME_OPTIONS.filter((t) => t < 19 * 60);
 
 export const hhmm = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 

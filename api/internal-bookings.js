@@ -1,57 +1,88 @@
 import { createBooking } from './bookings.js';
-import { getAdminClient, getAuthenticatedUser, parseBody, sendJson } from '../src/server/supabaseServer.js';
+import { getCalendarBusySlots, getCalendarConfig, isCalendarConfigured } from './_calendar.js';
+import { getAdminClient, parseBody, requireTeam, sendJson } from '../src/server/supabaseServer.js';
+import { localNow } from '../src/server/agentUtils.js';
 import { SERVICES } from '../src/utils/constants.js';
 import { getDurationTotals } from '../src/utils/bookingDuration.js';
-import { getAvailableSlots } from '../src/utils/availability.js';
+import { getTeamSlots } from '../src/utils/availability.js';
 
+const isDateKey = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
+
+function pickServices(ids) {
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length) return null;
+  const services = ids.map((id) => SERVICES.find((service) => service.id === Number(id)));
+  return services.some((service) => !service) ? null : services;
+}
+
+// Agenda do dia vista pela equipe: agendamentos (com profissional) + eventos externos do Google.
+async function teamDay(supabase, dateKey) {
+  const { data, error } = await supabase.from('bookings')
+    .select('time_slot, total_duration, operational_duration, professional_name')
+    .eq('date_key', dateKey).neq('status', 'cancelled').limit(300);
+  if (error) throw new Error('Não foi possível consultar a agenda.');
+  const dayBookings = (data || []).map((row) => ({
+    timeSlot: row.time_slot,
+    totalDuration: row.operational_duration || (row.total_duration === 90 ? 120 : row.total_duration),
+    professional: row.professional_name || null,
+  }));
+  let externalBusy = [];
+  const config = getCalendarConfig();
+  if (isCalendarConfigured(config)) {
+    externalBusy = await getCalendarBusySlots(dateKey, config).catch(() => []);
+  }
+  return { dayBookings, externalBusy };
+}
+
+function slotsFor({ dateKey, professional, services, day }) {
+  const { operationalDuration } = getDurationTotals(services);
+  const now = localNow();
+  return getTeamSlots({
+    duration: operationalDuration,
+    professional,
+    ...day,
+    notBefore: dateKey === now.dateKey ? now.minutes : -1,
+  });
+}
+
+// GET: horários livres para o agendamento manual. POST: cria o agendamento.
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+  if (!['GET', 'POST'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST');
     return sendJson(res, 405, { error: 'Método não permitido.' });
   }
-
-  const user = await getAuthenticatedUser(req);
-  const role = user?.app_metadata?.role;
-  if (!['admin', 'staff'].includes(role) || (role === 'staff' && user.app_metadata.active === false)) {
-    return sendJson(res, 403, { error: 'Acesso restrito à equipe.' });
-  }
-  const input = parseBody(req);
-  if (!input || typeof input !== 'object') return sendJson(res, 400, { error: 'Dados inválidos.' });
-  const ids = input?.serviceIds;
-  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length) {
-    return sendJson(res, 400, { error: 'Selecione pelo menos um serviço válido.' });
-  }
-  const services = ids.map(id => SERVICES.find(service => service.id === id));
-  if (services.some(service => !service)) return sendJson(res, 400, { error: 'Serviço inválido.' });
-
-  const professional = role === 'staff' ? user.app_metadata.professional_name : input.professional;
-  if (!professional || (role === 'staff' && input.professional && input.professional !== professional)) {
-    return sendJson(res, 403, { error: 'Profissional não autorizado.' });
-  }
+  const auth = await requireTeam(req);
+  if (auth.error) return sendJson(res, auth.status, { error: auth.error });
   const supabase = getAdminClient();
   if (!supabase) return sendJson(res, 503, { error: 'Servidor de reservas não configurado.' });
+
+  const input = req.method === 'GET'
+    ? { dateKey: String(req.query?.date || ''), professional: String(req.query?.professional || ''),
+        serviceIds: String(req.query?.services || '').split(',').filter(Boolean).map(Number) }
+    : parseBody(req);
+  if (!input || typeof input !== 'object') return sendJson(res, 400, { error: 'Dados inválidos.' });
+  const services = pickServices(input.serviceIds);
+  if (!services) return sendJson(res, 400, { error: 'Selecione pelo menos um serviço válido.' });
+  const professional = String(input.professional || '').trim().slice(0, 80);
+  if (!professional) return sendJson(res, 400, { error: 'Escolha o profissional.' });
+  if (!isDateKey(input.dateKey) || input.dateKey < localNow().dateKey) {
+    return sendJson(res, 400, { error: 'Data inválida ou anterior a hoje.' });
+  }
+
+  let day;
+  try {
+    day = await teamDay(supabase, input.dateKey);
+  } catch (error) {
+    return sendJson(res, 503, { error: error.message });
+  }
+  const slots = slotsFor({ dateKey: input.dateKey, professional, services, day });
+  if (req.method === 'GET') return sendJson(res, 200, { slots });
+
+  if (!slots.includes(input.timeSlot)) return sendJson(res, 400, { error: 'Este horário não está disponível para este profissional.' });
   const { data: client, error } = await supabase.from('clients').select('*').eq('id', input.clientId).maybeSingle();
   if (error || !client) return sendJson(res, 400, { error: 'Selecione um cliente cadastrado.' });
 
   const { commercialDuration, operationalDuration } = getDurationTotals(services);
-  const day = typeof input.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.dateKey)
-    ? new Date(`${input.dateKey}T12:00:00`) : null;
-  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== input.dateKey ||
-      input.dateKey < new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })) {
-    return sendJson(res, 400, { error: 'Data inválida ou anterior a hoje.' });
-  }
-  const occupied = await supabase.rpc('get_booked_slots_v2', { p_date_key: input.dateKey });
-  if (occupied.error) return sendJson(res, 503, { error: 'Não foi possível consultar os horários.' });
-  const bookedSlots = (occupied.data || []).map(row => ({
-    timeSlot: row.time_slot, totalDuration: row.operational_duration || row.total_duration,
-  }));
-  const availableSlots = getAvailableSlots({ date: day, totalDuration: commercialDuration, services, bookedSlots });
-  const currentTime = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour12: false });
-  const minutesNow = Number(currentTime.slice(0, 2)) * 60 + Number(currentTime.slice(3, 5));
-  if (!availableSlots.includes(input.timeSlot) ||
-      (input.dateKey === new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) && input.timeSlot <= minutesNow)) {
-    return sendJson(res, 400, { error: 'Este horário não está disponível.' });
-  }
   const body = {
     services: services.map(({ id, name, duration, operationalDuration: durationOperational, price }) =>
       ({ id, name, duration, operationalDuration: durationOperational, price })),
@@ -61,5 +92,5 @@ export default async function handler(req, res) {
     professional,
     client: { name: client.name, phone: client.phone, email: client.email, notes: client.notes, birthdate: client.birthdate },
   };
-  return createBooking(body, res);
+  return createBooking(body, res, { rpcName: 'create_team_booking' });
 }

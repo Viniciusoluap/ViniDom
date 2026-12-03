@@ -57,3 +57,25 @@ export async function loadAvailability({
     return result;
   }
 }
+
+// Agenda manual da equipe: dia das 9h às 19h (nenhum horário começa às 19h), qualquer dia da semana,
+// sem almoço fixo (almoço/pausas entram como bloqueios). Conflito só com a agenda do profissional
+// escolhido; bloqueios sem profissional e eventos externos do Google valem para todos.
+export const TEAM_DAY_START = 9 * 60;
+export const TEAM_DAY_END = 19 * 60;
+
+export function getTeamSlots({ duration, professional, dayBookings = [], externalBusy = [], notBefore = -1 }) {
+  if (!duration || duration < 10) return [];
+  const busy = [
+    ...dayBookings.filter((b) => !b.professional || !professional || b.professional === professional),
+    ...externalBusy,
+  ];
+  const slots = [];
+  for (let timeSlot = TEAM_DAY_START; timeSlot + duration <= TEAM_DAY_END; timeSlot += SLOT_INTERVAL) {
+    if (timeSlot <= notBefore) continue;
+    const clash = busy.some((b) => timeSlot < b.timeSlot + b.totalDuration + BOOKING_BUFFER
+      && timeSlot + duration + BOOKING_BUFFER > b.timeSlot);
+    if (!clash) slots.push(timeSlot);
+  }
+  return slots;
+}
