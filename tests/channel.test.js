@@ -32,3 +32,10 @@ test('YCloud incompleta volta para o WhatsApp Web', async () => {
   const supabase = fakeSupabase({ ...base, whatsapp_ycloud: { apiKey: 'k'.repeat(20) }, agent: { channel: 'official' } });
   assert.equal((await getChannel(supabase)).type, 'web');
 });
+
+test('YCloud responde no número exato informado pelo WhatsApp', async () => {
+  const { toE164 } = await import('../api/_ycloud.js');
+  assert.equal(toE164('+559981392210'), '+559981392210');
+  assert.equal(toE164('559981392210'), '+559981392210');
+  assert.equal(toE164('99981392210'), '+5599981392210');
+});

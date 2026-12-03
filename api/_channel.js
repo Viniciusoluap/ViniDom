@@ -28,8 +28,9 @@ export async function sendMessages(channel, items) {
   const results = [];
   for (const item of items) {
     try {
-      if (item.template) await sendYcloudTemplate(channel.config, item.phoneDigits, item.template.kind, item.template.values);
-      else await sendYcloudText(channel.config, item.phoneDigits, item.message);
+      const to = item.waId || item.phoneDigits;
+      if (item.template) await sendYcloudTemplate(channel.config, to, item.template.kind, item.template.values);
+      else await sendYcloudText(channel.config, to, item.message);
       results.push({ ok: true, error: null });
     } catch (error) {
       console.error('[ycloud] Falha ao enviar:', error.code || error.status || '', error.message);

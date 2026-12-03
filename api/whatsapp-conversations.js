@@ -72,7 +72,7 @@ async function listChats(supabase) {
 
 async function loadThread(supabase, chat) {
   const { data, error } = await chatFilter(
-    supabase.from('agent_messages').select('id, role, source, content, created_at, media_type, media_path, media_mime'), chat,
+    supabase.from('agent_messages').select('id, role, source, content, created_at, media_type, media_path, media_mime, delivery_error'), chat,
   ).order('created_at', { ascending: false }).limit(THREAD_LIMIT);
   if (error) throw new Error('Falha ao carregar a conversa.');
   const rows = (data || []).reverse();
@@ -82,6 +82,7 @@ async function loadThread(supabase, chat) {
     source: row.source || (row.role === 'user' ? 'client' : 'agent'),
     content: row.content,
     createdAt: row.created_at,
+    deliveryError: row.delivery_error || null,
     media: row.media_type ? { type: row.media_type, mime: row.media_mime, url: urls.get(row.media_path) || null } : null,
   }));
 }
@@ -164,7 +165,8 @@ export default async function handler(req, res) {
       const channel = await getChannel(supabase);
       if (!channelReady(channel)) return sendJson(res, 503, { error: 'WhatsApp não configurado.' });
 
-      const [result] = await sendMessages(channel, [{ phoneDigits, message: text }]);
+      const { data: chatRow } = await supabase.from('agent_chats').select('wa_id').eq('phone_digits', phoneDigits).not('wa_id', 'is', null).limit(1).maybeSingle();
+      const [result] = await sendMessages(channel, [{ phoneDigits, waId: chatRow?.wa_id || null, message: text }]);
       if (!result?.ok) {
         const hint = channel.type === 'official' ? ' Pela API Oficial, texto livre só é entregue a quem escreveu nas últimas 24 horas.' : '';
         return sendJson(res, 502, { error: `${result?.error || 'Falha ao enviar pelo WhatsApp.'}${hint}` });

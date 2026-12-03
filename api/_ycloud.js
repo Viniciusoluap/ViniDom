@@ -73,7 +73,13 @@ export function verifyYcloudSignature(rawBody, header, secret, now = Date.now())
   return crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'));
 }
 
-export const toE164 = (phoneDigits) => `+55${phoneDigits}`;
+// Aceita o número exato do WhatsApp ("+55...", como a Meta informa) ou DDD + número.
+export const toE164 = (value) => {
+  const raw = String(value || '').trim();
+  if (raw.startsWith('+')) return `+${raw.replace(/\D/g, '')}`;
+  const digits = raw.replace(/\D/g, '');
+  return digits.length >= 12 && digits.startsWith('55') ? `+${digits}` : `+55${digits}`;
+};
 
 async function ycloudFetch(config, path, { method = 'GET', body } = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
