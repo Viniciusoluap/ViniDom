@@ -7,7 +7,7 @@ import StaffList from '../components/StaffList';
 import Reports from '../components/Reports';
 import WhatsAppHub from '../components/WhatsAppHub';
 import Contabilidade from '../components/Contabilidade';
-import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator, CalendarCheck } from 'lucide-react';
+import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator, CalendarCheck, BookOpen } from 'lucide-react';
 import { BUSINESS_HOURS, DAY_KEYS } from '../utils/constants';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -143,12 +143,21 @@ export default function Admin() {
             <p className="text-brand-400 text-xs tracking-widest uppercase">Vinicius Cavalcante · Visão geral</p>
           </div>
         </div>
+        <div className="flex items-center gap-3">
+        <a
+          href="/manual-operador.pdf"
+          download="Manual-do-Operador-VC-Visagismo.pdf"
+          className="inline-flex items-center gap-2 bg-gold-500 hover:bg-gold-600 text-white text-[11px] font-bold tracking-widest uppercase px-4 py-2.5 shadow-md ring-2 ring-gold-500/30 transition-colors"
+        >
+          <BookOpen size={15} /> <span className="hidden sm:inline">Manual do sistema</span><span className="sm:hidden">Manual</span> (PDF)
+        </a>
         <button
           onClick={async () => { await supabase?.auth.signOut(); setAuthed(false); }}
           className="text-xs text-brand-400 hover:text-brand-900 tracking-widest uppercase transition-colors"
         >
           Sair
         </button>
+        </div>
       </div>
 
       {/* Connection status */}
