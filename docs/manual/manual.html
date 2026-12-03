@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Manual do Operador — Vinicius Cavalcante Visagismo</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  @page cover { margin: 0; }
+  :root {
+    --ink: #1c1a17; --muted: #6b645b; --line: #e7e0d6; --paper: #fbf8f3;
+    --gold: #b8893b; --gold-soft: #f6ecd9; --green: #2f7d4f; --green-soft: #e5f3ea;
+    --red: #b3412f; --red-soft: #f8e4df; --blue: #2c5d8a; --blue-soft: #e3edf7;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: Inter, 'DejaVu Sans', sans-serif; color: var(--ink); font-size: 10.6pt; line-height: 1.5; margin: 0; }
+  h1, h2, h3 { font-family: 'Inter Display', Inter, sans-serif; margin: 0; }
+  .chapter { page-break-before: always; }
+  .chapter-head { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 14px; }
+  .chapter-num { width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20pt; flex: none; }
+  .chapter-head h2 { font-size: 21pt; line-height: 1.1; }
+  .chapter-head p { margin: 2px 0 0; color: var(--muted); font-size: 10pt; }
+  h3 { font-size: 13pt; margin: 18px 0 6px; display: flex; align-items: center; gap: 8px; }
+  h3 .tag { font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-soft); color: var(--gold); padding: 2px 8px; border-radius: 99px; }
+  p { margin: 6px 0; }
+  .mission { background: var(--paper); border: 1px solid var(--line); border-left: 5px solid var(--gold); padding: 9px 12px; margin: 10px 0; border-radius: 6px; }
+  .mission b.lbl { color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-size: 8.5pt; display: block; }
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 8px 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 5px 0 5px 40px; min-height: 30px; page-break-inside: avoid; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 27px; height: 27px; border-radius: 50%; background: var(--gold); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 11pt; }
+  .btn { display: inline-block; background: var(--ink); color: #fff; font-size: 8pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+  .btn.light { background: #fff; color: var(--ink); border: 1px solid var(--ink); }
+  .btn.green { background: #22a35a; }
+  .btn.red { background: #d9534f; }
+  .tab { display: inline-block; border-bottom: 2px solid var(--ink); font-size: 8pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 0 4px; }
+  .box { border-radius: 8px; padding: 9px 12px; margin: 10px 0; page-break-inside: avoid; }
+  .box b.lbl { display: block; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 2px; }
+  .tip { background: var(--green-soft); border: 1px solid #bfe0cb; } .tip b.lbl { color: var(--green); }
+  .warn { background: var(--red-soft); border: 1px solid #efc3b9; } .warn b.lbl { color: var(--red); }
+  .info { background: var(--blue-soft); border: 1px solid #c4d8ec; } .info b.lbl { color: var(--blue); }
+  .admin { background: var(--gold-soft); border: 1px solid #e9d3a8; } .admin b.lbl { color: var(--gold); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 9.8pt; page-break-inside: avoid; }
+  th { background: var(--ink); color: #fff; text-align: left; padding: 6px 8px; font-size: 8.5pt; letter-spacing: .06em; text-transform: uppercase; }
+  td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: var(--paper); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: #fff; page-break-inside: avoid; }
+  .card h4 { margin: 0 0 3px; font-size: 11pt; }
+  .card p { margin: 0; color: var(--muted); font-size: 9.6pt; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 8.5pt; font-weight: 700; }
+  .pill.c { background: #e8f0fb; color: #2c5d8a; } .pill.a { background: #e5f3ea; color: #2f7d4f; } .pill.f { background: #f8e4df; color: #b3412f; } .pill.x { background: #eee; color: #666; }
+  .check { list-style: none; padding: 0; margin: 6px 0; }
+  .check li { padding: 3px 0 3px 26px; position: relative; }
+  .check li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 13px; height: 13px; border: 2px solid var(--gold); border-radius: 3px; }
+  .mock { border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; background: #fff; margin: 10px 0; page-break-inside: avoid; font-size: 9.5pt; }
+  .mock .bar { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 8px; }
+  .mock .field { border: 1px solid #cfc6b8; border-radius: 4px; padding: 3px 8px; margin: 3px 0; color: var(--muted); }
+  .mock .field b { color: var(--ink); }
+  .small { font-size: 9pt; color: var(--muted); }
+  /* Capa */
+  .cover { page: cover; height: 297mm; display: flex; flex-direction: column; justify-content: space-between; background: #0c0c0c; color: #fff; padding: 26mm 22mm; }
+  .cover img { width: 34mm; }
+  .cover h1 { font-size: 40pt; line-height: 1.02; letter-spacing: -.01em; }
+  .cover .gold { color: #e0b66a; }
+  .cover p { color: #d8d1c6; font-size: 12pt; max-width: 140mm; }
+  .cover .meta { font-size: 9pt; color: #a69d90; letter-spacing: .12em; text-transform: uppercase; }
+  .toc { columns: 2; column-gap: 10mm; padding: 0; list-style: none; }
+  .toc li { break-inside: avoid; padding: 6px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 10px; align-items: baseline; }
+  .toc .n { font-weight: 800; color: var(--gold); width: 20px; flex: none; }
+  .hello { font-size: 12pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ CAPA ============ -->
+<section class="cover">
+  <div><img src="icon-vc.png" alt=""></div>
+  <div>
+    <p class="meta">Manual do operador · Painel da equipe</p>
+    <h1>O sistema do salão,<br><span class="gold">passo a passo.</span></h1>
+    <p>Tudo o que você precisa para cuidar da agenda, dos clientes, do WhatsApp e da Vicky — explicado com calma, um passo de cada vez.</p>
+  </div>
+  <p class="meta">Vinicius Cavalcante Visagismo · vcvisagismo.com · Versão dezembro de 2026</p>
+</section>
+
+<!-- ============ OLÁ ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">👋</div><div><h2>Olá! Vamos começar?</h2><p>Leia esta página primeiro. Ela explica como usar este manual.</p></div></div>
+  <p class="hello">Imagine que o sistema é a <b>recepção do salão</b>, só que dentro do celular ou do iPad. Ele guarda a agenda, conhece os clientes, conversa no WhatsApp e avisa todo mundo dos horários. Você é quem comanda essa recepção.</p>
+  <p>Cada capítulo tem uma <b>missão</b> (o que você vai aprender) e <b>passos numerados</b>. Faça um passo de cada vez, sem pular. Pronto: você aprendeu.</p>
+
+  <h3>Os sinais deste manual</h3>
+  <div class="grid2">
+    <div class="box tip"><b class="lbl">💡 Dica</b>Um atalho ou um jeito mais fácil de fazer.</div>
+    <div class="box warn"><b class="lbl">⚠️ Cuidado</b>Algo que não dá para desfazer, ou que o cliente vai receber.</div>
+    <div class="box info"><b class="lbl">🤖 Vicky explica</b>Como a assistente virtual entra naquela parte.</div>
+    <div class="box admin"><b class="lbl">👑 Só o administrador</b>Parte que só o dono do sistema vê.</div>
+  </div>
+  <p>Quando o manual mostrar <span class="btn">assim</span>, é um <b>botão</b> na tela. Quando mostrar <span class="tab">assim</span>, é uma <b>aba</b> (as palavras lá em cima do painel).</p>
+
+  <h3>O que tem dentro</h3>
+  <ol class="toc">
+    <li><span class="n">1</span>Entrar no painel</li>
+    <li><span class="n">2</span>Conhecendo o painel</li>
+    <li><span class="n">3</span>Dashboard: o resumo do dia</li>
+    <li><span class="n">4</span>Agenda: ver os horários</li>
+    <li><span class="n">5</span>Marcar um horário</li>
+    <li><span class="n">6</span>Atendido, faltou, editar e cancelar</li>
+    <li><span class="n">7</span>Almoço e pausas</li>
+    <li><span class="n">8</span>Clientes</li>
+    <li><span class="n">9</span>Horário fixo de cliente fiel</li>
+    <li><span class="n">10</span>Funcionários</li>
+    <li><span class="n">11</span>Conversas do WhatsApp</li>
+    <li><span class="n">12</span>A Vicky, nossa assistente</li>
+    <li><span class="n">13</span>WhatsApp Web (reconectar)</li>
+    <li><span class="n">14</span>Templates e Disparo em massa</li>
+    <li><span class="n">15</span>Aniversariantes e Follow-up</li>
+    <li><span class="n">16</span>Relatórios e Contabilidade</li>
+    <li><span class="n">17</span>AVEC e Google Agenda</li>
+    <li><span class="n">18</span>Como o cliente agenda pelo site</li>
+    <li><span class="n">19</span>Deu problema? Resolva aqui</li>
+    <li><span class="n">20</span>Regras de ouro</li>
+  </ol>
+</section>
+
+<!-- ============ 1 ENTRAR ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">1</div><div><h2>Entrar no painel</h2><p>A porta de entrada da recepção.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Abrir o painel no celular, iPad ou computador, usando o seu e-mail e a sua senha.</div>
+  <ol class="steps">
+    <li>Abra o navegador (Chrome ou Safari) e digite o endereço <b>vcvisagismo.com/admin</b>.</li>
+    <li>No site, você também pode tocar no ícone de pessoa, lá no alto da tela: ele leva para a mesma porta.</li>
+    <li>Digite o seu <b>e-mail</b> no primeiro campo.</li>
+    <li>Digite a sua <b>senha</b> no segundo campo. Quer ver o que digitou? Toque no olhinho 👁.</li>
+    <li>Toque em <span class="btn">Entrar</span>. Pronto! Você está dentro do painel.</li>
+  </ol>
+  <div class="mock">
+    <div style="text-align:center;font-weight:700;margin-bottom:6px">Acesso restrito</div>
+    <div class="field">E-mail: <b>seunome@email.com</b></div>
+    <div class="field">Senha: <b>••••••••</b> 👁</div>
+    <div style="text-align:center;margin-top:6px"><span class="btn">Entrar</span></div>
+  </div>
+  <table>
+    <tr><th>Apareceu esta mensagem…</th><th>…então faça isto</th></tr>
+    <tr><td>“E-mail ou senha incorretos.”</td><td>Confira se não tem espaço sobrando no e-mail e digite a senha de novo, com calma.</td></tr>
+    <tr><td>“Este usuário não tem acesso liberado.”</td><td>O seu acesso foi desligado ou ainda não foi criado. Fale com o administrador.</td></tr>
+  </table>
+  <div class="box tip"><b class="lbl">💡 Dica</b>No celular ou iPad, use o botão “Instalar aplicativo” do site (ou “Adicionar à Tela de Início”). O painel vira um ícone, igual a um aplicativo.</div>
+  <div class="box warn"><b class="lbl">⚠️ Cuidado</b>A senha é só sua. Não anote em lugar visível e não mande por WhatsApp. Ao terminar num aparelho que não é seu, toque em <b>Sair</b> (canto de cima, à direita).</div>
+</section>
+
+<!-- ============ 2 CONHECENDO ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">2</div><div><h2>Conhecendo o painel</h2><p>Um passeio rápido pelas abas.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Saber para que serve cada aba, para nunca se perder.</div>
+  <p>As <b>abas</b> ficam numa fileira, logo abaixo do título. Toque numa aba para trocar de tela. No celular, arraste a fileira para o lado para ver todas.</p>
+  <table>
+    <tr><th>Aba</th><th>Para que serve</th><th>Quem vê</th></tr>
+    <tr><td><span class="tab">Dashboard</span></td><td>Resumo do dia: quantos clientes hoje e quem vem a seguir.</td><td>Todos</td></tr>
+    <tr><td><span class="tab">Agenda</span></td><td>Ver, marcar, mudar e cancelar horários. Almoço e pausas.</td><td>Todos</td></tr>
+    <tr><td><span class="tab">Clientes</span></td><td>Lista de clientes, cadastro, WhatsApp e horário fixo.</td><td>Todos</td></tr>
+    <tr><td><span class="tab">Funcionários</span></td><td>A equipe do salão e a agenda de cada um.</td><td>Todos</td></tr>
+    <tr><td><span class="tab">WhatsApp</span></td><td>Conversas, Vicky, disparos, aniversariantes e follow-up.</td><td>Todos</td></tr>
+    <tr><td><span class="tab">Relatórios</span></td><td>Números do mês e PDF do relatório.</td><td>👑 Administrador</td></tr>
+    <tr><td><span class="tab">Contabilidade</span></td><td>Receita, despesas, MEI e PDF.</td><td>👑 Administrador</td></tr>
+    <tr><td><span class="tab">AVEC</span></td><td>Google Agenda e link da agenda para outros apps.</td><td>Todos</td></tr>
+  </table>
+  <div class="box info"><b class="lbl">ℹ️ Funcionário x administrador</b>O funcionário usa o sistema inteiro, mas não vê <b>Relatórios</b>, <b>Contabilidade</b> nem quanto cada cliente já gastou. O preço de cada serviço continua aparecendo normalmente.</div>
+  <div class="box tip"><b class="lbl">💡 Dica</b>A faixa verde “Conectado ao banco de dados na nuvem” no alto quer dizer: está tudo salvo e todo mundo da equipe vê a mesma informação, em qualquer aparelho.</div>
+</section>
+
+<!-- ============ 3 DASHBOARD ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">3</div><div><h2>Dashboard: o resumo do dia</h2><p>A primeira olhada do dia, com um café na mão.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Em 10 segundos, saber como está o dia de hoje.</div>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">Dashboard</span>.</li>
+    <li>Olhe os quadradinhos do alto: <b>Hoje</b> (quantos atendimentos hoje), <b>Mais agendado</b> (o serviço campeão) e, para o administrador, <b>Receita</b>.</li>
+    <li>Desça até <b>Agenda de Hoje</b>: a lista de quem vem hoje, em ordem de horário.</li>
+    <li>Mais abaixo, <b>Próximos Agendamentos</b> mostra os próximos dias.</li>
+  </ol>
+  <div class="box tip"><b class="lbl">💡 Dica</b>Comece todo dia pelo Dashboard. Se alguém da lista não tem WhatsApp cadastrado, aproveite para completar o cadastro na aba Clientes (capítulo 8).</div>
+</section>
+
+<!-- ============ 4 AGENDA VER ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">4</div><div><h2>Agenda: ver os horários</h2><p>O coração do sistema.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Encontrar qualquer dia, qualquer profissional e qualquer cliente na agenda.</div>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">Agenda</span>.</li>
+    <li>Escolha como quer ver: <span class="btn light">Dia</span> <span class="btn light">Semana</span> ou <span class="btn light">Mês</span>.</li>
+    <li>Use as setinhas <b>‹</b> e <b>›</b> para ir para o dia (ou semana, ou mês) anterior e o próximo. Toque na data para escolher um dia no calendário.</li>
+    <li>Quer ver só um profissional? No campo <b>Profissional</b>, escolha o nome. Para ver todos, escolha <b>Todos</b>.</li>
+    <li>Procurando alguém? Digite o nome em <b>Buscar cliente…</b>.</li>
+    <li>Toque em qualquer horário colorido para abrir os detalhes daquele atendimento.</li>
+  </ol>
+  <div class="mock">
+    <div class="bar"><span class="btn">Dia</span><span class="btn light">Semana</span><span class="btn light">Mês</span> ‹ <b>Hoje · Quinta, 3 de dezembro</b> ›</div>
+    <div class="field">09:00 ……………</div>
+    <div class="field" style="background:#f3ede2">10:00 <b>Ana Souza</b> · Corte Feminino · Vinicius</div>
+    <div class="field">11:00 ……………</div>
+    <div class="field" style="color:#b33">— linha vermelha = agora —</div>
+  </div>
+  <h3>Como ler a agenda</h3>
+  <ul class="check">
+    <li>A agenda vai das <b>9h às 19h</b>. Nenhum horário começa às 19h.</li>
+    <li>A <b>linha vermelha</b> mostra a hora de agora.</li>
+    <li>Cada bloco tem o nome do cliente, o serviço e o profissional.</li>
+    <li>Almoço e pausas aparecem como bloqueio (capítulo 7).</li>
+  </ul>
+  <h3>As cores do status</h3>
+  <p><span class="pill c">Confirmado</span> vai acontecer · <span class="pill a">Atendido</span> já foi atendido · <span class="pill f">Faltou</span> não veio · <span class="pill x">Cancelado</span> foi desmarcado.</p>
+  <div class="box info"><b class="lbl">🔄 Google Agenda automático</b>O quadro “Google Agenda automático” mostra se os horários estão indo para o Google. Isso é automático: você não precisa fazer nada. Detalhes no capítulo 17.</div>
+</section>
+
+<!-- ============ 5 MARCAR ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">5</div><div><h2>Marcar um horário</h2><p>Cliente ligou ou chegou no balcão? Marque em 1 minuto.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Criar um agendamento pelo painel, sem errar o horário.</div>
+  <ol class="steps">
+    <li>Na aba <span class="tab">Agenda</span>, toque em <span class="btn">+ Novo agendamento</span>.</li>
+    <li>Em <b>Cliente cadastrado</b>, digite o nome ou o WhatsApp. Depois, escolha o cliente na lista logo abaixo.</li>
+    <li>Marque o <b>serviço</b> (ou os serviços). Embaixo aparecem o tempo total e o preço.</li>
+    <li>Escolha o <b>profissional</b>.</li>
+    <li>Escolha a <b>data</b>.</li>
+    <li>Toque em <b>Horário</b> e escolha um dos horários livres que aparecem.</li>
+    <li>Confira tudo e toque em <span class="btn">Confirmar agendamento</span>. Prontinho: ele já aparece na agenda.</li>
+  </ol>
+  <div class="mock">
+    <div style="font-weight:700;margin-bottom:4px">Novo agendamento</div>
+    <div class="field">Cliente: <b>Francisco Penha · (99) 98505-4529</b></div>
+    <div class="field">Serviços: <b>☑ Corte Masculino · R$ 80,00</b></div>
+    <div class="field">Profissional: <b>Vinicius Cavalcante</b></div>
+    <div class="field">Data: <b>3 de dez.</b> &nbsp; Horário: <b>12:40</b></div>
+    <div style="text-align:center;margin-top:6px"><span class="btn">Confirmar agendamento</span></div>
+  </div>
+  <h3>Como o sistema escolhe os horários livres</h3>
+  <ul class="check">
+    <li>Só mostra horários entre <b>9h e 19h</b>, e o atendimento precisa terminar até 19h.</li>
+    <li>Deixa <b>10 minutos</b> livres entre um atendimento e outro, para arrumar a cadeira.</li>
+    <li>Olha só a agenda do <b>profissional escolhido</b>: se o Vinicius está ocupado, o Cassiano pode estar livre no mesmo horário.</li>
+    <li>Respeita almoços e pausas.</li>
+    <li>Se a data for hoje, só mostra horários depois de agora.</li>
+  </ul>
+  <div class="box warn"><b class="lbl">⚠️ Não apareceu o cliente?</b>Só aparecem clientes cadastrados. Cadastre primeiro na aba Clientes (capítulo 8) e depois volte aqui.</div>
+  <div class="box tip"><b class="lbl">💡 Não apareceu nenhum horário?</b>O dia está cheio para aquele profissional: troque a data ou o profissional. E relaxe: a Vicky lembra o cliente na véspera e 1 hora antes.</div>
+</section>
+
+<!-- ============ 6 STATUS ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">6</div><div><h2>Atendido, faltou, editar e cancelar</h2><p>Mantendo a agenda sempre certinha.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Depois de cada atendimento, dizer ao sistema o que aconteceu.</div>
+  <ol class="steps">
+    <li>Na <span class="tab">Agenda</span>, toque no horário do cliente. Abre a janela de detalhes.</li>
+    <li>O cliente foi atendido? Toque em <span class="btn">✓ Atendido</span>.</li>
+    <li>O cliente não veio? Toque em <span class="btn red">✕ Faltou</span>.</li>
+    <li>Marcou errado? Toque em <span class="btn light">↩ Desfazer para Confirmado</span>.</li>
+  </ol>
+  <div class="box warn"><b class="lbl">⚠️ Importante</b>Marque <b>Atendido</b> sempre. É assim que a receita entra nos relatórios e na contabilidade, e que a Vicky sabe quando mandar a mensagem de pós-atendimento.</div>
+
+  <h3>Mudar os serviços de um horário</h3>
+  <ol class="steps">
+    <li>Abra o horário e toque em <span class="btn light">✎ Editar Serviços</span>.</li>
+    <li>Marque e desmarque os serviços. O <b>novo total</b> aparece embaixo.</li>
+    <li>Salve.</li>
+  </ol>
+
+  <h3>Cancelar um horário</h3>
+  <ol class="steps">
+    <li>Abra o horário e toque em <span class="btn light" style="color:#d9534f;border-color:#d9534f">🗑 Cancelar Agendamento</span>.</li>
+    <li>O sistema pergunta “<b>Confirmar cancelamento?</b>”. Confirme.</li>
+    <li>O horário fica livre de novo para outros clientes, e sai do Google Agenda sozinho.</li>
+  </ol>
+
+  <h3>Confirmar pelo WhatsApp</h3>
+  <p>Num horário confirmado, o botão <span class="btn green">Confirmar via WhatsApp</span> abre uma conversa pronta com o cliente.</p>
+</section>
+
+<!-- ============ 7 ALMOÇO ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">7</div><div><h2>Almoço e pausas</h2><p>Hora de comer também entra na agenda!</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Bloquear um horário para ninguém marcar nele: nem o site, nem a Vicky, nem a equipe.</div>
+  <ol class="steps">
+    <li>Na aba <span class="tab">Agenda</span>, toque em <span class="btn light">☕ Almoço / pausa</span> (ao lado de Novo agendamento).</li>
+    <li>Em <b>Descrição</b>, deixe “Almoço” ou escreva outra coisa, como “Curso” ou “Médico”.</li>
+    <li>Escolha a <b>data</b>, a hora de <b>início</b> e a hora de <b>fim</b>.</li>
+    <li>Em <b>Repetir</b>, escolha uma opção (veja a tabela abaixo).</li>
+    <li>Se repetir, escolha <b>Até quando</b>. Pode deixar em branco.</li>
+    <li>Escolha o <b>profissional</b>.</li>
+    <li>Toque em <span class="btn">Bloquear horário</span>. O sistema conta quantos horários bloqueou.</li>
+  </ol>
+  <table>
+    <tr><th>Repetir</th><th>O que acontece</th></tr>
+    <tr><td>Só neste dia</td><td>Bloqueia só aquela data.</td></tr>
+    <tr><td>Todos os dias em que o salão abre</td><td>Bloqueia em todo dia de funcionamento.</td></tr>
+    <tr><td>Toda semana</td><td>Mesmo dia da semana, toda semana.</td></tr>
+    <tr><td>A cada 15 dias</td><td>Uma semana sim, outra não.</td></tr>
+    <tr><td>Todo mês</td><td>Mesmo dia do mês, todo mês.</td></tr>
+  </table>
+  <div class="box tip"><b class="lbl">💡 Sem “até quando”?</b>Sem data final, o sistema mantém sempre os próximos <b>3 meses</b> bloqueados e vai renovando sozinho, todo dia.</div>
+  <div class="box warn"><b class="lbl">⚠️ Já tinha cliente no horário?</b>Nesse dia o sistema não bloqueia, para não apagar o cliente. Ele avisa quais datas ficaram de fora.</div>
+  <h3>Tirar um almoço</h3>
+  <ul class="check">
+    <li><b>Só um dia:</b> abra aquele bloqueio na agenda e cancele, como um horário comum.</li>
+    <li><b>A série inteira:</b> abra <span class="btn light">☕ Almoço / pausa</span>. Em <b>Pausas ativas</b>, toque na lixeira 🗑 da série.</li>
+  </ul>
+</section>
+
+<!-- ============ 8 CLIENTES ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">8</div><div><h2>Clientes</h2><p>A agenda de contatos do salão.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Cadastrar, encontrar e corrigir os dados dos clientes.</div>
+  <h3>Cadastrar um cliente novo</h3>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">Clientes</span>.</li>
+    <li>Toque em <span class="btn">+ Cadastrar cliente</span>.</li>
+    <li>Preencha <b>Nome completo</b> e <b>WhatsApp</b> (com DDD, ex.: 99 98888-7777).</li>
+    <li>Se souber, preencha o <b>e-mail</b> e a <b>data de nascimento</b>: ela libera o parabéns automático.</li>
+    <li>Toque em <span class="btn">Cadastrar cliente</span>.</li>
+  </ol>
+  <div class="box info"><b class="lbl">ℹ️ Por que o WhatsApp é tão importante?</b>É ele que identifica o cliente. Sem WhatsApp, o cliente não recebe lembretes, nem parabéns, nem mensagens da Vicky.</div>
+  <h3>Editar um cliente</h3>
+  <ol class="steps">
+    <li>Na lista, toque no lápis ✎ ao lado do cliente.</li>
+    <li>Corrija o nome, o e-mail, o nascimento ou o WhatsApp.</li>
+    <li>Toque em <span class="btn">Salvar</span>.</li>
+  </ol>
+  <div class="box warn"><b class="lbl">⚠️ Trocar o WhatsApp</b>Ao trocar o número, todos os agendamentos e lembretes desse cliente passam para o número novo. O sistema pede confirmação antes.</div>
+  <h3>Cliente “só com o nome”</h3>
+  <p>Alguns clientes vieram da agenda antiga sem telefone. Eles aparecem na lista com o aviso para adicionar o WhatsApp.</p>
+  <ol class="steps">
+    <li>Toque em <span class="btn light">Adicionar WhatsApp</span> ao lado do nome.</li>
+    <li>Digite o número e salve. Pronto: todos os horários dele ganham o telefone.</li>
+  </ol>
+  <h3>Excluir um cliente</h3>
+  <p>Toque na lixeira 🗑 do cliente e confirme. <b>Os agendamentos dele continuam na agenda.</b></p>
+</section>
+
+<!-- ============ 9 HORÁRIO FIXO ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">9</div><div><h2>Horário fixo de cliente fiel</h2><p>Aquele cliente que vem toda semana, no mesmo horário.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Deixar o sistema marcar sozinho os horários do cliente fiel.</div>
+  <ol class="steps">
+    <li>Na aba <span class="tab">Clientes</span>, toque no lápis ✎ do cliente.</li>
+    <li>Desça até <b>Horário fixo</b> e toque em <b>Criar horário fixo</b>.</li>
+    <li>Escolha a <b>frequência</b>: todo dia em que o salão abre, toda semana, a cada 15 dias ou todo mês.</li>
+    <li>Escolha a <b>primeira data</b> e o <b>horário</b>.</li>
+    <li>Escolha o <b>serviço</b>. O sistema já sugere o último que o cliente fez.</li>
+    <li>Escolha o <b>profissional</b>.</li>
+    <li>Se quiser, coloque uma <b>data final</b>.</li>
+    <li>Toque em <span class="btn">Criar horário fixo</span>. Os horários já aparecem na agenda.</li>
+  </ol>
+  <div class="box tip"><b class="lbl">💡 Sem data final?</b>O sistema deixa sempre os próximos <b>60 dias</b> marcados e renova sozinho.</div>
+  <div class="box warn"><b class="lbl">⚠️ Dia ocupado</b>Se num dia o horário já tiver outro cliente, o sistema pula aquele dia e avisa qual foi. Marque esse dia na mão, em outro horário.</div>
+  <h3>Mudar ou parar o horário fixo</h3>
+  <ul class="check">
+    <li><b>Parar:</b> no mesmo lugar, toque na lixeira 🗑 do horário fixo. Os próximos horários dele são cancelados.</li>
+    <li><b>Mudar dia ou hora:</b> pare o atual e crie um novo.</li>
+    <li><b>Faltar um dia só:</b> cancele aquele horário na agenda. O resto continua.</li>
+  </ul>
+</section>
+
+<!-- ============ 10 FUNCIONÁRIOS ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">10</div><div><h2>Funcionários</h2><p>Quem faz parte do time.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Ver a agenda de cada profissional e manter a equipe em dia.</div>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">Funcionários</span>.</li>
+    <li>Cada cartão mostra o profissional e os próximos horários dele (hoje e este mês).</li>
+    <li>Para adicionar alguém, toque em <span class="btn">Adicionar Funcionário</span> e preencha <b>Nome</b>, <b>Cargo</b> (ex.: Barbeiro) e <b>E-mail de acesso</b>. Escolha uma sigla e uma cor para o cartão.</li>
+    <li>Para mudar, toque no lápis ✎. Para afastar alguém sem apagar o histórico, use <b>Desativar colaborador</b>.</li>
+  </ol>
+  <div class="box admin"><b class="lbl">👑 Login do funcionário</b>O cadastro aqui coloca o profissional na agenda. O <b>acesso ao painel</b> (e-mail e senha) é liberado pelo administrador. A pessoa cria a própria senha: ninguém precisa saber dela.</div>
+</section>
+
+<!-- ============ 11 CONVERSAS ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">11</div><div><h2>Conversas do WhatsApp</h2><p>Todas as mensagens do salão num lugar só.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Ler o que os clientes escreveram, responder e decidir quando a Vicky fala ou quando você fala.</div>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">WhatsApp</span>. Ela já abre em <b>Conversas</b>.</li>
+    <li>À esquerda (ou em cima, no celular) fica a lista de conversas. Toque numa para abrir.</li>
+    <li>Escreva no campo de baixo e toque em <span class="btn">Enviar</span>.</li>
+  </ol>
+  <table>
+    <tr><th>Cor do balão</th><th>Quem falou</th></tr>
+    <tr><td>Branco, à esquerda</td><td>O cliente</td></tr>
+    <tr><td>Preto</td><td>A Vicky</td></tr>
+    <tr><td>Verde</td><td>Você (alguém da equipe)</td></tr>
+    <tr><td>Amarelo</td><td>Mensagem automática (lembretes, parabéns…)</td></tr>
+    <tr><td>Azul</td><td>Disparo em massa</td></tr>
+  </table>
+  <h3>Assumir e devolver a conversa</h3>
+  <ul class="check">
+    <li><span class="btn light">✋ Assumir conversa</span>: a Vicky para de responder aquele cliente. Você atende.</li>
+    <li><span class="btn light">🤖 Devolver para a Vicky</span>: ela volta a atender.</li>
+    <li>Quando você responde, a Vicky fica <b>12 horas</b> sem falar com aquele cliente, sozinha.</li>
+  </ul>
+  <h3>Fotos, áudios e arquivos</h3>
+  <p>Fotos e documentos que o cliente manda aparecem na conversa. Toque para abrir.</p>
+  <div class="box info"><b class="lbl">🤖 Vicky explica</b>Eu não ouço áudios. Quando chega um, peço gentilmente para o cliente escrever. Se for importante, ouça você mesmo no painel.</div>
+  <h3>Apagar conversas</h3>
+  <p>Marque as caixinhas das conversas (ou <b>Selecionar todas</b>) e toque em <b>Excluir</b>. Some o histórico de mensagens. <b>O cadastro e os agendamentos do cliente continuam.</b></p>
+</section>
+
+<!-- ============ 12 VICKY ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">12</div><div><h2>A Vicky, nossa assistente</h2><p>Ela trabalha 24 horas, sem cafezinho.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Entender o que a Vicky faz sozinha, e como ligar ou desligar.</div>
+  <h3>O que a Vicky faz</h3>
+  <div class="grid2">
+    <div class="card"><h4>💬 Responde clientes</h4><p>Tira dúvidas sobre serviços, preços e endereço.</p></div>
+    <div class="card"><h4>📅 Marca horários</h4><p>Mostra horários livres, pergunta o profissional e agenda.</p></div>
+    <div class="card"><h4>❌ Cancela</h4><p>Quando o cliente pede para desmarcar.</p></div>
+    <div class="card"><h4>✅ Confirma presença</h4><p>Pergunta na véspera se o cliente vem.</p></div>
+    <div class="card"><h4>⏰ Lembra</h4><p>Manda lembrete na véspera e 1 hora antes.</p></div>
+    <div class="card"><h4>🎂 Dá parabéns</h4><p>No aniversário de quem tem a data cadastrada.</p></div>
+    <div class="card"><h4>🙏 Pós-atendimento</h4><p>Agradece depois que o horário é marcado como Atendido.</p></div>
+    <div class="card"><h4>📣 Chama você</h4><p>Se o cliente pedir uma pessoa, ela avisa o dono no WhatsApp.</p></div>
+  </div>
+  <h3>Ligar, desligar e ajustar</h3>
+  <ol class="steps">
+    <li>Na aba <span class="tab">WhatsApp</span>, toque em <b>Vicky (atendimento)</b>.</li>
+    <li>Marque ou desmarque <b>Responder clientes automaticamente</b> para ligar ou desligar as respostas da Vicky.</li>
+    <li>Marque ou desmarque <b>Mensagens automáticas</b> para ligar ou desligar a confirmação na véspera, o pós-atendimento, o convite de retorno (21 dias) e o parabéns.</li>
+    <li>Em <b>Informações que a Vicky usa</b>, confira o endereço, o link do mapa e o WhatsApp que recebe os avisos. Toque em <span class="btn">Salvar informações</span>.</li>
+  </ol>
+  <div class="box warn"><b class="lbl">⚠️ Cuidado</b>A Vicky só funciona com o <b>WhatsApp Web conectado</b> (capítulo 13). Se ela parou de responder, é quase sempre isso.</div>
+</section>
+
+<!-- ============ 13 WHATSAPP WEB ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">13</div><div><h2>WhatsApp Web (reconectar)</h2><p>O fio que liga a Vicky ao celular do salão.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Religar o WhatsApp do salão ao sistema quando ele cair.</div>
+  <ol class="steps">
+    <li>Na aba <span class="tab">WhatsApp</span>, toque em <b>WhatsApp Web</b>.</li>
+    <li>Veja o selo: <b style="color:#2f7d4f">Conectado</b> = tudo certo. Se estiver vermelho, continue.</li>
+    <li>Toque em <span class="btn light">Gerar novo QR Code</span> e espere o quadrado (QR Code) aparecer.</li>
+    <li>Pegue o <b>celular do salão</b>, aquele do número da Vicky. Abra o WhatsApp.</li>
+    <li>Toque em <b>⋮ (ou Configurações) → Aparelhos conectados → Conectar um aparelho</b>.</li>
+    <li>Aponte a câmera do celular para o QR Code na tela. Espere o selo ficar <b style="color:#2f7d4f">Conectado</b>.</li>
+  </ol>
+  <div class="box tip"><b class="lbl">💡 Dica</b>O QR Code muda sozinho a cada poucos segundos. Se ele expirar, toque em <span class="btn light">Atualizar QR Code</span>.</div>
+  <div class="box warn"><b class="lbl">⚠️ Cuidado</b>Não toque em <b>Desconectar número</b> sem motivo: a Vicky para na hora. E não mande muitas mensagens iguais de uma vez pelo celular, para o WhatsApp não bloquear o número.</div>
+</section>
+
+<!-- ============ 14 TEMPLATES E DISPARO ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">14</div><div><h2>Templates e Disparo em massa</h2><p>Uma mensagem para muitos clientes, do jeito certo.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Mandar uma promoção ou um aviso para vários clientes, sem risco de bloquear o número.</div>
+  <div class="box info"><b class="lbl">ℹ️ Por que existe “template”?</b>O WhatsApp só deixa a empresa mandar mensagem em massa com um texto <b>aprovado pela Meta</b> (a dona do WhatsApp). Esse texto aprovado é o <b>template</b>. O disparo sai pela <b>API Oficial (YCloud)</b>, sem risco de bloqueio.</div>
+  <h3>Passo 1 — Criar o template</h3>
+  <ol class="steps">
+    <li>Na aba <span class="tab">WhatsApp</span>, toque em <b>Templates</b>.</li>
+    <li>Em <b>Novo modelo</b>, dê um nome (ex.: “Promoção de dezembro”).</li>
+    <li>Escolha o tipo: <b>Marketing</b> (promoção, convite) ou <b>Utilidade</b> (aviso sobre atendimento).</li>
+    <li>Escreva a mensagem. Use <b>{nome}</b> onde quiser o primeiro nome do cliente. Não comece nem termine a mensagem com {nome}.</li>
+    <li>Toque em <span class="btn">Enviar para aprovação da Meta</span>.</li>
+    <li>Espere. Ele aparece como <span class="pill" style="background:#f6ecd9;color:#b8893b">Em análise na Meta</span> até virar <span class="pill a">Aprovado</span> (de minutos a 1 dia). Toque em <span class="btn light">Atualizar status</span> para conferir.</li>
+  </ol>
+  <h3>Passo 2 — Disparar</h3>
+  <ol class="steps">
+    <li>Toque em <b>Disparo em massa</b>.</li>
+    <li>Na lista de <b>Destinatários</b>, marque os clientes. Para marcar todos, use <b>Selecionar todos</b> no topo. Se você buscou um nome, ele marca só quem apareceu na busca.</li>
+    <li>Confira o contador: “<b>X de Y selecionados</b>”.</li>
+    <li>Em <b>Modelo aprovado</b>, escolha o template.</li>
+    <li>Leia a <b>Prévia</b>: é exatamente o que o cliente vai receber. Só o nome muda.</li>
+    <li>Toque em <span class="btn">Enviar para X contatos</span> e confirme.</li>
+    <li>Veja o <b>Resultado do Disparo</b>: ✓ enviados e ✗ falhas.</li>
+  </ol>
+  <div class="box warn"><b class="lbl">⚠️ Cuidado</b>Mensagem enviada não volta. Leia a prévia duas vezes. Mande promoções com moderação: cliente incomodado bloqueia o número.</div>
+</section>
+
+<!-- ============ 15 ANIVERSÁRIO E FOLLOW-UP ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">15</div><div><h2>Aniversariantes e Follow-up</h2><p>Carinho que faz o cliente voltar.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Falar com quem faz aniversário hoje e com quem sumiu.</div>
+  <h3>🎂 Aniversariantes</h3>
+  <ol class="steps">
+    <li>Na aba <span class="tab">WhatsApp</span>, toque em <b>Aniversariantes</b>. A bolinha dourada mostra quantos fazem aniversário hoje.</li>
+    <li>Toque em <span class="btn green">Parabenizar</span>. Abre a conversa do cliente no painel, com uma mensagem pronta.</li>
+    <li>Ajuste o texto, se quiser, e toque em <span class="btn">Enviar</span>.</li>
+  </ol>
+  <h3>💈 Follow-up (clientes para contatar)</h3>
+  <ol class="steps">
+    <li>Toque em <b>Follow-up</b>. Aparecem os clientes que não vêm há mais de 10 dias, do mais antigo para o mais recente.</li>
+    <li>Toque em <span class="btn green">Contatar</span>. Abre a conversa no painel, com um convite pronto para voltar.</li>
+    <li>Ajuste e toque em <span class="btn">Enviar</span>.</li>
+  </ol>
+  <div class="box tip"><b class="lbl">💡 Dica</b>Se o cliente ainda não tinha conversa, o sistema cria uma nova na hora. Escreva a primeira mensagem normalmente.</div>
+  <div class="box info"><b class="lbl">🤖 Vicky explica</b>Com as mensagens automáticas ligadas, eu também mando parabéns e o convite de retorno sozinha. Use estes botões quando quiser um toque mais pessoal.</div>
+</section>
+
+<!-- ============ 16 RELATÓRIOS ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">16</div><div><h2>Relatórios e Contabilidade</h2><p>Os números do salão. 👑 Só para o administrador.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Ver como foi o mês e guardar um PDF.</div>
+  <h3>📊 Relatórios</h3>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">Relatórios</span>.</li>
+    <li>No <b>Filtrar</b>, escolha o mês (ou “Todos os meses”) e o ano.</li>
+    <li>Veja o resumo: total de agendamentos, receita, ticket médio e clientes únicos.</li>
+    <li>Desça para ver a receita dos últimos 6 meses, os serviços campeões e os clientes mais fiéis.</li>
+    <li>Toque em <span class="btn light">⬇ Baixar relatório (PDF)</span>.</li>
+  </ol>
+  <h3>🧾 Contabilidade</h3>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">Contabilidade</span>.</li>
+    <li>Veja quanto do limite do <b>MEI</b> já foi usado no ano.</li>
+    <li>Lance as <b>despesas</b>: descrição, valor, mês e ano.</li>
+    <li>Veja a tabela mês a mês: receita, DAS, despesas e resultado.</li>
+    <li>Toque em <span class="btn light">⬇ Baixar PDF</span>.</li>
+  </ol>
+  <div class="box tip"><b class="lbl">💡 No iPad</b>Ao tocar em baixar, abre o menu de compartilhar. Escolha <b>Salvar em Arquivos</b>, <b>Imprimir</b> ou mande pelo WhatsApp.</div>
+  <div class="box warn"><b class="lbl">⚠️ Lembre</b>A receita só conta atendimentos marcados como <b>Atendido</b> (capítulo 6). Almoços e pausas não entram nas contas.</div>
+</section>
+
+<!-- ============ 17 AVEC ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">17</div><div><h2>AVEC e Google Agenda</h2><p>Levando a agenda para outros aplicativos.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Garantir que todos os horários estão no Google Agenda e no Avec.</div>
+  <ol class="steps">
+    <li>Toque na aba <span class="tab">AVEC</span> (a última).</li>
+    <li>Em <b>1. Google Agenda</b>, veja quantos horários já estão no Google, quantos estão pendentes e quantos falharam.</li>
+    <li>Tem pendente? Toque em <span class="btn">Sincronizar agora</span>.</li>
+    <li>Em <b>2. Link da agenda (.ics)</b>, toque em <span class="btn">Gerar link da agenda</span> (só na primeira vez).</li>
+    <li>Use <span class="btn light">Copiar</span> para colar o link em outro aplicativo de agenda, ou <span class="btn light">Baixar .ics</span> para baixar o arquivo.</li>
+    <li>Siga as instruções do item <b>3. Como levar para o Avec</b>.</li>
+  </ol>
+  <div class="box warn"><b class="lbl">⚠️ Cuidado</b>Quem tem o link da agenda vê os nomes dos clientes. Não compartilhe. Se ele vazar, toque em <b>Gerar link novo</b>: o antigo para de funcionar na hora.</div>
+</section>
+
+<!-- ============ 18 SITE ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">18</div><div><h2>Como o cliente agenda pelo site</h2><p>Para você explicar ao cliente quando ele perguntar.</p></div></div>
+  <div class="mission"><b class="lbl">Missão</b>Saber o caminho que o cliente faz, para ajudar por telefone.</div>
+  <ol class="steps">
+    <li>O cliente abre <b>vcvisagismo.com</b> e toca em <span class="btn" style="background:#b8893b">Agendar</span>.</li>
+    <li>Escolhe o serviço (ou os serviços).</li>
+    <li>Escolhe o dia no calendário e um horário livre.</li>
+    <li>Preenche nome e WhatsApp.</li>
+    <li>Confirma. O horário entra na agenda do painel na mesma hora.</li>
+  </ol>
+  <div class="box info"><b class="lbl">ℹ️ Diferença entre site e painel</b>O site e a Vicky seguem o horário de atendimento ao público. Pelo painel, a equipe pode marcar das 9h às 19h, em qualquer dia, porque cuida de casos especiais.</div>
+  <div class="box tip"><b class="lbl">💡 Dica</b>Prefere não usar o site? O cliente pode simplesmente mandar mensagem no WhatsApp: a Vicky marca para ele.</div>
+</section>
+
+<!-- ============ 19 PROBLEMAS ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">19</div><div><h2>Deu problema? Resolva aqui</h2><p>Antes de se preocupar, confira esta tabela.</p></div></div>
+  <table>
+    <tr><th>O que aconteceu</th><th>O que fazer</th></tr>
+    <tr><td>A Vicky parou de responder.</td><td>WhatsApp → WhatsApp Web. Se não estiver “Conectado”, reconecte pelo QR Code (capítulo 13). Confira também se “Responder clientes automaticamente” está marcado (capítulo 12).</td></tr>
+    <tr><td>Não aparece horário para marcar.</td><td>O dia está cheio para aquele profissional. Troque a data ou o profissional. Lembre: nada começa às 19h.</td></tr>
+    <tr><td>O cliente não aparece no Novo agendamento.</td><td>Cadastre o cliente na aba Clientes antes.</td></tr>
+    <tr><td>O painel parece desatualizado.</td><td>Feche e abra o painel de novo (ou puxe a tela para baixo para recarregar).</td></tr>
+    <tr><td>O disparo em massa está bloqueado.</td><td>Ainda não há template aprovado. Crie um em Templates e espere a aprovação da Meta.</td></tr>
+    <tr><td>Horário não aparece no Google Agenda.</td><td>Aba AVEC → Sincronizar agora.</td></tr>
+    <tr><td>O cliente não recebe lembretes.</td><td>Confira se o WhatsApp dele está cadastrado e certo, e se as Mensagens automáticas estão ligadas.</td></tr>
+    <tr><td>O PDF não baixa no iPad.</td><td>Toque em Baixar e escolha “Salvar em Arquivos” no menu que abre.</td></tr>
+    <tr><td>Esqueci a senha.</td><td>Fale com o administrador. Nunca mande a senha pelo WhatsApp.</td></tr>
+  </table>
+  <div class="box info"><b class="lbl">ℹ️ Ainda com dúvida?</b>Tire um print da tela com o problema e mande para o administrador, dizendo o que você tentou fazer.</div>
+</section>
+
+<!-- ============ 20 REGRAS ============ -->
+<section class="chapter">
+  <div class="chapter-head"><div class="chapter-num">20</div><div><h2>Regras de ouro</h2><p>Se lembrar só de uma página, lembre desta.</p></div></div>
+  <ul class="check" style="font-size:11.5pt">
+    <li>Todo cliente com <b>WhatsApp cadastrado</b>.</li>
+    <li>Depois de cada atendimento, marque <b>Atendido</b> ou <b>Faltou</b>.</li>
+    <li>Almoço e pausas sempre pelo botão <b>Almoço / pausa</b>.</li>
+    <li>Cliente que vem sempre no mesmo horário? Use o <b>Horário fixo</b>.</li>
+    <li>Respondeu um cliente? A Vicky fica 12 horas quieta com ele. Para ela voltar antes, toque em <b>Devolver para a Vicky</b>.</li>
+    <li>Disparo em massa só com <b>template aprovado</b>. Leia a prévia duas vezes.</li>
+    <li>Vicky calada? Confira o <b>WhatsApp Web</b>.</li>
+    <li>Senha é só sua. Ao usar um aparelho dos outros, toque em <b>Sair</b>.</li>
+  </ul>
+  <div class="mission" style="margin-top:22px;text-align:center"><b class="lbl">Parabéns! 🎉</b>Você terminou o manual. Agora é só praticar: em poucos dias, tudo isso vira costume.</div>
+</section>
+
+</body>
+</html>
