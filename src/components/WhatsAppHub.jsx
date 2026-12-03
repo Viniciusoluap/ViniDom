@@ -297,8 +297,36 @@ export default function WhatsAppHub({ bookings }) {
         </div>
 
         <div className="bg-white border border-brand-100 p-5 space-y-4">
+          <div className="border border-brand-100 bg-warm-50 p-3 space-y-3">
+            <div>
+              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">A Vicky responde os clientes por</p>
+              <div className="flex flex-wrap gap-2">
+                {[['web', 'WhatsApp Web'], ['official', 'API Oficial (YCloud)']].map(([value, label]) => (
+                  <button key={value} type="button" disabled={agentSaving || agent.channel === value || (value === 'official' && !ycloud.ready)}
+                    onClick={() => { if (window.confirm(`A Vicky vai passar a responder pelo ${label}. Continuar?`)) void saveAgent({ agentChannel: value }, `A Vicky agora responde pelo ${label}.`); }}
+                    className={`text-xs py-2 px-4 border ${agent.channel === value ? 'bg-brand-900 text-white border-brand-900' : 'border-brand-200 text-brand-900 hover:bg-white'} disabled:cursor-default`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">Lembretes automáticos saem por</p>
+              <div className="flex flex-wrap gap-2">
+                {[['', 'O mesmo canal da Vicky'], ['web', 'WhatsApp Web'], ['official', 'API Oficial (modelos aprovados)']].map(([value, label]) => (
+                  <button key={value || 'same'} type="button" disabled={agentSaving || (agent.remindersChannel || '') === value || (value === 'official' && !ycloud.ready)}
+                    onClick={() => void saveAgent({ remindersChannel: value }, `Lembretes automáticos: ${label}.`)}
+                    className={`text-xs py-2 px-4 border ${(agent.remindersChannel || '') === value ? 'bg-brand-900 text-white border-brand-900' : 'border-brand-200 text-brand-900 hover:bg-white'} disabled:cursor-default`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-brand-400 mt-1.5">Pela API Oficial, lembretes só saem com os modelos aprovados pela Meta (aba Templates).</p>
+            </div>
+          </div>
+
           <p className="text-xs text-brand-500 leading-relaxed">
-            Responde os clientes no WhatsApp Web: mostra horários, agenda, remarca, cancela e confirma presença.
+            Responde os clientes no WhatsApp: mostra horários, agenda, remarca, cancela e confirma presença.
             Pagamento sempre no salão. Quando você responde uma conversa pelo celular, a Vicky sai dela por 12 horas.
           </p>
 

@@ -43,6 +43,7 @@ export default async function handler(req, res) {
         enabled: agent.enabled ?? true,
         followups: agent.followups ?? true,
         channel: agent.channel === 'official' ? 'official' : 'web',
+        remindersChannel: ['web', 'official'].includes(agent.remindersChannel) ? agent.remindersChannel : '',
         ownerPhone: agent.ownerPhone || AGENT_DEFAULTS.ownerPhone,
         address: agent.address || '',
         mapsUrl: agent.mapsUrl || '',
@@ -95,6 +96,13 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'Conecte a API Oficial (YCloud) e o número antes de mudar o atendimento para ela.' });
       }
       next.channel = body.agentChannel;
+    }
+    if (body?.remindersChannel !== undefined) {
+      if (!['web', 'official', ''].includes(body.remindersChannel)) return sendJson(res, 400, { error: 'Canal dos lembretes inválido.' });
+      if (body.remindersChannel === 'official' && !isYcloudReady(await getYcloudConfig(supabase))) {
+        return sendJson(res, 400, { error: 'Conecte a API Oficial (YCloud) antes de mandar os lembretes por ela.' });
+      }
+      next.remindersChannel = body.remindersChannel;
     }
     if (body?.address !== undefined) next.address = String(body.address || '').trim().slice(0, 200);
     if (body?.mapsUrl !== undefined) {

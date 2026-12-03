@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 // ownerPhone: número pessoal do Vinicius, que recebe os avisos quando um cliente pede atendimento humano.
 // O número conectado ao WhatsApp Web é o da Vicky, por isso o aviso não pode ir para ele.
 // channel: 'web' (WhatsApp Web pelo Railway) ou 'official' (API Oficial pela YCloud).
-export const AGENT_DEFAULTS = { enabled: true, followups: true, ownerPhone: '99981162478', address: '', mapsUrl: '', channel: 'web' };
+// remindersChannel: por onde saem os lembretes automáticos ('web' ou 'official'); vazio = mesmo canal da Vicky.
+export const AGENT_DEFAULTS = { enabled: true, followups: true, ownerPhone: '99981162478', address: '', mapsUrl: '', channel: 'web', remindersChannel: '' };
 
 export async function readSetting(supabase, key) {
   const { data } = await supabase.from('integration_settings').select('value').eq('key', key).maybeSingle();
@@ -19,6 +20,7 @@ export async function getAgentSettings(supabase) {
     address: stored.address || AGENT_DEFAULTS.address,
     mapsUrl: stored.mapsUrl || AGENT_DEFAULTS.mapsUrl,
     channel: stored.channel === 'official' ? 'official' : 'web',
+    remindersChannel: ['web', 'official'].includes(stored.remindersChannel) ? stored.remindersChannel : '',
     apiKey: process.env.ANTHROPIC_API_KEY || stored.apiKey || '',
   };
 }
