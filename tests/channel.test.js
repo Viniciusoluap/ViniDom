@@ -12,25 +12,16 @@ function fakeSupabase(settings) {
   };
 }
 
-const base = {
-  whatsapp_web: { serviceUrl: 'https://x.up.railway.app', serviceSecret: 's' },
-  whatsapp_ycloud: { apiKey: 'k'.repeat(20), phoneNumber: '+559984626896', wabaId: '1' },
-};
-
-test('Vicky pela YCloud e lembretes pelo WhatsApp Web', async () => {
-  const supabase = fakeSupabase({ ...base, agent: { channel: 'official', remindersChannel: 'web' } });
-  assert.equal((await getChannel(supabase)).type, 'official');
-  assert.equal((await getChannel(supabase, null, { purpose: 'reminders' })).type, 'web');
+test('tudo sai pela API Oficial quando a YCloud está pronta', async () => {
+  const supabase = fakeSupabase({ whatsapp_ycloud: { apiKey: 'k'.repeat(20), phoneNumber: '+559984626896', wabaId: '1' } });
+  const channel = await getChannel(supabase);
+  assert.equal(channel.type, 'official');
+  assert.ok(channel.config);
 });
 
-test('sem canal próprio, lembretes seguem o canal da Vicky', async () => {
-  const supabase = fakeSupabase({ ...base, agent: { channel: 'official' } });
-  assert.equal((await getChannel(supabase, null, { purpose: 'reminders' })).type, 'official');
-});
-
-test('YCloud incompleta volta para o WhatsApp Web', async () => {
-  const supabase = fakeSupabase({ ...base, whatsapp_ycloud: { apiKey: 'k'.repeat(20) }, agent: { channel: 'official' } });
-  assert.equal((await getChannel(supabase)).type, 'web');
+test('sem YCloud pronta, nada é enviado (não há mais WhatsApp Web)', async () => {
+  const channel = await getChannel(fakeSupabase({ whatsapp_ycloud: { apiKey: 'k'.repeat(20) } }));
+  assert.equal(channel.config, null);
 });
 
 test('YCloud responde no número exato informado pelo WhatsApp', async () => {

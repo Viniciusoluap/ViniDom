@@ -1,0 +1,23 @@
+handoff:
+  version: "1.0"
+  timestamp: "2026-12-03T23:30:00Z"
+  from_agent: "qa"
+  to_agent: "dev"
+  consumed: false
+  last_command: "*review"
+  story_context:
+    story_id: "AUD-2026-12"
+    story_path: "docs/stories/2026-12-auditoria-qa.md"
+    story_status: "Aprovado para correção"
+    current_task: "Executar correções da auditoria: alta (A1–A7) → média (M1–M13) → baixa (B1–B9)"
+    branch: "claude/beauty-salon-booking-B2rY2"
+  decisions:
+    - "Vicky e lembretes só pela API Oficial (YCloud); WhatsApp Web removido do sistema"
+    - "Salão de terça a sábado; equipe marca 9h–19h por profissional, nada começa às 19h"
+    - "Ordem sugerida: A4, A1, A2, A3, A5, A6, depois o resto"
+    - "Cada fase: migração + merge + deploy sem esperar aprovação (pedido do dono)"
+  files_modified:
+    - "docs/stories/2026-12-auditoria-qa.md"
+  blockers:
+    - "Lembretes automáticos dependem da aprovação dos modelos na Meta (aba Templates)"
+  next_action: "Começar por A4 (baixa em lote dos atendimentos passados) e seguir a lista da história."

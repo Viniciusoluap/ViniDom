@@ -110,7 +110,7 @@ export function pendingFrom(rows, now = Date.now()) {
 async function answer(supabase, config, { chatJid, phoneDigits, contactName, messageId, waId }) {
   await sleep(DEBOUNCE_MS);
   const settings = await getAgentSettings(supabase);
-  if (!settings.enabled || !settings.apiKey || settings.channel !== 'official') return;
+  if (!settings.enabled || !settings.apiKey) return;
   if (await isChatPaused(supabase, { chatJid, phoneDigits })) return;
 
   const loadRows = async () => {

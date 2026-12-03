@@ -34,7 +34,6 @@ export default async function handler(req, res) {
   if (!supabase) return sendJson(res, 503, { error: 'Servidor não configurado.' });
 
   if (req.method === 'GET') {
-    const web = await readSetting(supabase, 'whatsapp_web');
     const agent = (await readSetting(supabase, 'agent')) || {};
     const ycloud = await readSetting(supabase, 'whatsapp_ycloud');
     const apiKey = process.env.ANTHROPIC_API_KEY || agent.apiKey || '';
@@ -42,8 +41,6 @@ export default async function handler(req, res) {
       agent: {
         enabled: agent.enabled ?? true,
         followups: agent.followups ?? true,
-        channel: agent.channel === 'official' ? 'official' : 'web',
-        remindersChannel: ['web', 'official'].includes(agent.remindersChannel) ? agent.remindersChannel : '',
         ownerPhone: agent.ownerPhone || AGENT_DEFAULTS.ownerPhone,
         address: agent.address || '',
         mapsUrl: agent.mapsUrl || '',
@@ -58,11 +55,6 @@ export default async function handler(req, res) {
         phoneNumber: ycloud?.phoneNumber || '',
         webhookUrl: webhookUrlFor(ycloud?.urlToken),
       },
-      web: {
-        configured: Boolean(web?.serviceUrl && web?.serviceSecret),
-        serviceUrl: web?.serviceUrl || '',
-        serviceSecretPreview: maskToken(web?.serviceSecret),
-      },
     });
   }
 
@@ -70,13 +62,8 @@ export default async function handler(req, res) {
   const channel = String(body?.channel || '');
 
   if (req.method === 'DELETE') {
-    if (!['web', 'ycloud'].includes(channel)) return sendJson(res, 400, { error: 'Canal inválido.' });
+    if (channel !== 'ycloud') return sendJson(res, 400, { error: 'Canal inválido.' });
     await supabase.from('integration_settings').delete().eq('key', `whatsapp_${channel}`);
-    if (channel === 'ycloud') {
-      // Sem a API Oficial, a Vicky volta a falar pelo WhatsApp Web.
-      const agent = (await readSetting(supabase, 'agent')) || {};
-      if (agent.channel === 'official') await writeSetting(supabase, 'agent', { ...agent, channel: 'web' });
-    }
     return sendJson(res, 200, { ok: true });
   }
 
@@ -89,20 +76,6 @@ export default async function handler(req, res) {
       const digits = String(body.ownerPhone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
       if (!/^\d{10,11}$/.test(digits)) return sendJson(res, 400, { error: 'WhatsApp para avisos inválido. Use DDD + número.' });
       next.ownerPhone = digits;
-    }
-    if (body?.agentChannel !== undefined) {
-      if (!['web', 'official'].includes(body.agentChannel)) return sendJson(res, 400, { error: 'Canal de atendimento inválido.' });
-      if (body.agentChannel === 'official' && !isYcloudReady(await getYcloudConfig(supabase))) {
-        return sendJson(res, 400, { error: 'Conecte a API Oficial (YCloud) e o número antes de mudar o atendimento para ela.' });
-      }
-      next.channel = body.agentChannel;
-    }
-    if (body?.remindersChannel !== undefined) {
-      if (!['web', 'official', ''].includes(body.remindersChannel)) return sendJson(res, 400, { error: 'Canal dos lembretes inválido.' });
-      if (body.remindersChannel === 'official' && !isYcloudReady(await getYcloudConfig(supabase))) {
-        return sendJson(res, 400, { error: 'Conecte a API Oficial (YCloud) antes de mandar os lembretes por ela.' });
-      }
-      next.remindersChannel = body.remindersChannel;
     }
     if (body?.address !== undefined) next.address = String(body.address || '').trim().slice(0, 200);
     if (body?.mapsUrl !== undefined) {
@@ -157,16 +130,6 @@ export default async function handler(req, res) {
       const hint = error.status === 401 ? 'A YCloud recusou a chave da API. Confira se copiou a chave inteira.' : error.message;
       return sendJson(res, 502, { error: hint || 'Não foi possível falar com a YCloud.' });
     }
-  }
-
-  if (channel === 'web') {
-    const serviceUrl = String(body?.serviceUrl || '').trim().replace(/\/+$/, '');
-    const serviceSecret = String(body?.serviceSecret || '').trim();
-    if (!/^https:\/\/.+/.test(serviceUrl) || !serviceSecret) {
-      return sendJson(res, 400, { error: 'Informe a URL (https) e o segredo do serviço.' });
-    }
-    await writeSetting(supabase, 'whatsapp_web', { serviceUrl, serviceSecret });
-    return sendJson(res, 200, { ok: true });
   }
 
   return sendJson(res, 400, { error: 'Canal inválido.' });

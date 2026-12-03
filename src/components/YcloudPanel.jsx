@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, Copy, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 
 // Configuração da API Oficial do WhatsApp pela YCloud, em passos.
-export default function YcloudPanel({ ycloud, agentChannel, authFetch, onChanged }) {
+export default function YcloudPanel({ ycloud, authFetch, onChanged }) {
   const [apiKey, setApiKey] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [busy, setBusy] = useState('');
@@ -49,18 +49,17 @@ export default function YcloudPanel({ ycloud, agentChannel, authFetch, onChanged
     }
   };
 
-  const official = agentChannel === 'official';
 
   return (
     <section className="mb-8">
       <div className="flex items-center gap-3 mb-4">
         <h2 className="text-xs font-semibold text-brand-400 uppercase tracking-widest flex items-center gap-1.5">
-          <ShieldCheck size={13} /> API Oficial pela YCloud (disparo em massa)
+          <ShieldCheck size={13} /> API Oficial pela YCloud
         </h2>
         <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 ${ycloud.ready ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
           {!ycloud.configured ? 'Não configurado' : ycloud.ready ? `Número ${ycloud.phoneNumber}` : 'Falta conectar o número'}
         </span>
-        {official && <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-900 text-white">Vicky atendendo por aqui</span>}
+        {ycloud.ready && <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-900 text-white">Vicky atendendo por aqui</span>}
       </div>
 
       <div className="bg-white border border-brand-100 p-5 space-y-6">
@@ -123,7 +122,7 @@ export default function YcloudPanel({ ycloud, agentChannel, authFetch, onChanged
           <div>
             <p className="text-sm font-semibold text-brand-900 mb-1">3. Número conectado</p>
             <p className="text-xs text-brand-400 mb-2">
-              Esta conexão é usada só para o disparo em massa, com modelos aprovados pela Meta (aba Templates). A Vicky atende pelo WhatsApp Web.
+              Por esta conexão a Vicky responde os clientes, o painel envia respostas, e saem os lembretes automáticos e o disparo em massa (estes dois com modelos aprovados pela Meta, na aba Templates).
             </p>
             <div className="flex flex-wrap gap-2 mb-3">
               <button type="button" onClick={() => call('status', { channel: 'ycloud', action: 'status' })} disabled={busy !== ''} className="btn-secondary text-xs py-2 px-4 flex items-center gap-1.5 disabled:opacity-40">
