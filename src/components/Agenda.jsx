@@ -479,7 +479,7 @@ function DayView({ dayBookings, isToday, staff, onSelectBooking }) {
 
         {/* Time axis */}
         <div className="shrink-0 w-16 border-r border-brand-100 bg-warm-50">
-          {Array.from({ length: HOURS + 1 }, (_, i) => (
+          {Array.from({ length: HOURS }, (_, i) => (
             <div key={i}
               className="flex items-start justify-end pr-2 pt-0.5 text-xs text-brand-300 font-medium"
               style={{ height: PX_PER_HOUR }}>

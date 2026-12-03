@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Repeat, Trash2 } from 'lucide-react';
 import { SERVICES } from '../utils/constants';
 import { dateToKey } from '../utils/dateFormatter';
-import { RECURRENCE_OPTIONS, TIME_OPTIONS, apiFetch, endSeries, hhmm, recurrenceLabel, shortDate, skippedMessage } from '../utils/apiFetch';
+import { RECURRENCE_OPTIONS, START_OPTIONS, apiFetch, endSeries, hhmm, recurrenceLabel, shortDate, skippedMessage } from '../utils/apiFetch';
 
 const field = 'w-full border border-brand-200 bg-white p-2 text-sm text-brand-900';
 const labelCls = 'text-[11px] font-semibold text-brand-400 uppercase tracking-widest block mb-1';
@@ -120,7 +120,7 @@ export default function FixedScheduleSection({ clientName, clientPhone, bookings
             <div>
               <label className={labelCls}>Horário</label>
               <select className={field} value={form.timeSlot} onChange={set('timeSlot')}>
-                {TIME_OPTIONS.map((t) => <option key={t} value={t}>{hhmm(t)}</option>)}
+                {START_OPTIONS.map((t) => <option key={t} value={t}>{hhmm(t)}</option>)}
               </select>
             </div>
             <div>

@@ -163,7 +163,7 @@ export function validateSeriesInput(input, { services }) {
   const duration = Number(input.duration);
   if (!Number.isInteger(timeSlot) || timeSlot < 0 || timeSlot > 1439) return 'Horário inválido.';
   if (!Number.isInteger(duration) || duration < 10 || duration > 720) return 'Duração inválida.';
-  if (timeSlot + duration > 24 * 60) return 'O horário passa da meia-noite.';
+  if (timeSlot < 9 * 60 || timeSlot + duration > 19 * 60) return 'O horário precisa ficar entre 9h e 19h.';
   if (typeof input.professional !== 'string' || !input.professional.trim() || input.professional.length > 80) return 'Escolha o profissional.';
   if (kind === 'client') {
     if (String(input.clientName || '').trim().length < 2) return 'Informe o cliente.';

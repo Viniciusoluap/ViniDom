@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Coffee, Trash2, X } from 'lucide-react';
 import { dateToKey } from '../utils/dateFormatter';
-import { RECURRENCE_OPTIONS, TIME_OPTIONS, apiFetch, endSeries, hhmm, recurrenceLabel, shortDate, skippedMessage } from '../utils/apiFetch';
+import { RECURRENCE_OPTIONS, START_OPTIONS, TIME_OPTIONS, apiFetch, endSeries, hhmm, recurrenceLabel, shortDate, skippedMessage } from '../utils/apiFetch';
 
 const field = 'w-full border border-brand-200 bg-white p-2.5 text-sm text-brand-900';
 const labelCls = 'text-xs font-semibold text-brand-400 uppercase tracking-widest block mb-1';
@@ -87,7 +87,7 @@ export default function PauseManager({ date, staff, onClose, onChanged }) {
             <div>
               <label className={labelCls}>Início</label>
               <select className={field} value={form.start} onChange={set('start')}>
-                {TIME_OPTIONS.map((t) => <option key={t} value={t}>{hhmm(t)}</option>)}
+                {START_OPTIONS.map((t) => <option key={t} value={t}>{hhmm(t)}</option>)}
               </select>
             </div>
             <div>

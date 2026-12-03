@@ -207,6 +207,7 @@ export async function listBusyEvents({ timeMin, timeMax }, config = getCalendarC
       start: event.start?.dateTime || event.start?.date || null,
       end: event.end?.dateTime || event.end?.date || null,
       summary: event.summary || '',
+      fromSystem: Boolean(event.extendedProperties?.private?.vinidomBookingId),
     }))
     .filter((event) => event.start && event.end);
 }
@@ -238,7 +239,8 @@ export async function getCalendarBusySlots(dateKey, config = getCalendarConfig()
     timeMax: dayBoundary(nextDateKey(dateKey), config.timeZoneOffset).toISOString(),
   }, config);
   const dayEnd = 24 * 60;
-  return events.map((event) => {
+  // Eventos criados pelo próprio sistema já estão na tabela de agendamentos: não conta duas vezes.
+  return events.filter((event) => !event.fromSystem).map((event) => {
     const start = Math.max(0, eventMinutes(event.start, dateKey, config.timeZoneOffset));
     const end = Math.min(dayEnd, eventMinutes(event.end, dateKey, config.timeZoneOffset));
     return { timeSlot: start, totalDuration: Math.max(1, end - start) };

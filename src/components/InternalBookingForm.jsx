@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { SERVICES } from '../utils/constants';
-import { getAvailableSlots, loadAvailability } from '../utils/availability';
-import { getSlotsForDate, invalidateBookedSlots } from '../utils/bookingService';
-import { getCalendarBookedSlots } from '../utils/calendarService';
+import { invalidateBookedSlots } from '../utils/bookingService';
 import { getDurationTotals } from '../utils/bookingDuration';
 import { dateToKey, formatTime, formatPrice } from '../utils/dateFormatter';
 import { loadClients } from '../utils/clientService';
@@ -28,17 +26,26 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
     return () => { active = false; };
   }, []);
 
+  // Horários livres vêm do servidor: agenda das 9h às 19h, por profissional, com 10 min de intervalo.
   useEffect(() => {
+    if (!serviceIds.length || !professional || !dateKey) { setAvailability({ status: 'idle', slots: [] }); return undefined; }
     let active = true;
-    const day = new Date(`${dateKey}T12:00:00`);
-    if (Number.isNaN(day.getTime())) return undefined;
-    loadAvailability({
-      date: day, loadDatabaseSlots: getSlotsForDate,
-      loadCalendarSlots: import.meta.env.PROD ? getCalendarBookedSlots : async () => [],
-      isCurrent: () => active,
-    }).then(result => { if (active) setAvailability(result); });
+    setAvailability({ status: 'loading', slots: [] });
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('Sessão expirada. Entre novamente.');
+        const query = new URLSearchParams({ date: dateKey, professional, services: serviceIds.join(',') });
+        const response = await fetch(`/api/internal-bookings?${query}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Não foi possível consultar os horários.');
+        if (active) setAvailability({ status: 'success', slots: result.slots || [] });
+      } catch (err) {
+        if (active) setAvailability({ status: 'error', slots: [], message: err.message });
+      }
+    })();
     return () => { active = false; };
-  }, [dateKey]);
+  }, [dateKey, professional, serviceIds]);
 
   useEffect(() => {
     const handleKey = event => { if (event.key === 'Escape' && !saving) onClose(); };
@@ -48,11 +55,7 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
 
   const services = useMemo(() => serviceIds.map(id => SERVICES.find(service => service.id === id)), [serviceIds]);
   const { commercialDuration } = getDurationTotals(services);
-  const availableSlots = useMemo(() => getAvailableSlots({
-    date: availability.status === 'success' ? new Date(`${dateKey}T12:00:00`) : null,
-    totalDuration: commercialDuration, services, bookedSlots: availability.slots,
-  }).filter(slot => dateKey !== dateToKey(new Date()) || slot > new Date().getHours() * 60 + new Date().getMinutes()),
-  [availability, dateKey, commercialDuration, services]);
+  const availableSlots = availability.slots;
   const matchingClients = clients.filter(client => `${client.name} ${client.phone}`.toLowerCase().includes(query.toLowerCase()));
   const fieldClass = 'w-full border border-brand-200 bg-white p-3 text-sm text-brand-900';
 
@@ -108,7 +111,7 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
             </div>
           </fieldset>
           {!fixedProfessional && <label className="block text-sm font-medium">Profissional
-            <select className={`${fieldClass} mt-1`} value={professional} onChange={event => setProfessional(event.target.value)} required>
+            <select className={`${fieldClass} mt-1`} value={professional} onChange={event => { setTimeSlot(''); setProfessional(event.target.value); }} required>
               <option value="">Selecione</option>
               {staff.map(member => <option key={member.id || member.name} value={member.name}>{member.name}</option>)}
             </select>
@@ -116,7 +119,7 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
           {fixedProfessional && <p className="text-sm">Profissional: <strong>{fixedProfessional}</strong></p>}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm font-medium">Data
-              <input type="date" required min={dateToKey(new Date())} className={`${fieldClass} mt-1`} value={dateKey} onChange={event => { setTimeSlot(''); setAvailability({ status: 'loading', slots: [] }); setDateKey(event.target.value); }} />
+              <input type="date" required min={dateToKey(new Date())} className={`${fieldClass} mt-1`} value={dateKey} onChange={event => { setTimeSlot(''); setDateKey(event.target.value); }} />
             </label>
             <label className="text-sm font-medium">Horário
               <select required className={`${fieldClass} mt-1`} value={timeSlot} onChange={event => setTimeSlot(event.target.value)} disabled={!serviceIds.length || availability.status !== 'success'}>
@@ -126,7 +129,9 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
             </label>
           </div>
           {availability.status === 'loading' && <p className="text-xs text-brand-400">Consultando horários...</p>}
-          {availability.status === 'error' && <p className="text-xs text-red-700">Não foi possível consultar os horários. Escolha outra data e tente novamente.</p>}
+          {availability.status === 'error' && <p className="text-xs text-red-700">{availability.message || 'Não foi possível consultar os horários.'} Tente novamente.</p>}
+          {availability.status === 'success' && !availableSlots.length && <p className="text-xs text-amber-700">Nenhum horário livre para {professional} nesta data (agenda das 9h às 19h, com 10 min entre atendimentos). Escolha outra data ou profissional.</p>}
+          {availability.status === 'idle' && <p className="text-xs text-brand-400">Escolha serviço, profissional e data para ver os horários.</p>}
           {serviceIds.length > 0 && <p className="text-sm text-brand-500">{commercialDuration} min · {formatPrice(services.reduce((sum, service) => sum + service.price, 0))}</p>}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <button type="submit" disabled={saving || availability.status !== 'success'} className="btn-primary w-full disabled:opacity-50">{saving ? 'Salvando...' : 'Confirmar agendamento'}</button>
