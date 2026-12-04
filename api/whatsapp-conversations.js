@@ -144,6 +144,16 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { deleted: chats.length });
     }
 
+    // Devolve todas as conversas pausadas para a Vicky de uma vez.
+    if (body.action === 'resume_all') {
+      const { data, error } = await supabase.from('agent_chats')
+        .update({ paused_until: null, updated_at: new Date().toISOString() })
+        .not('paused_until', 'is', null)
+        .select('chat_jid');
+      if (error) return sendJson(res, 500, { error: 'Não foi possível devolver as conversas.' });
+      return sendJson(res, 200, { resumed: (data || []).length });
+    }
+
     const chat = parseKey(body.key);
     if (!chat) return sendJson(res, 400, { error: 'Conversa inválida.' });
 
