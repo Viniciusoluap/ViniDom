@@ -79,3 +79,28 @@ export function getTeamSlots({ duration, professional, dayBookings = [], externa
   }
   return slots;
 }
+
+// ── Disponibilidade por profissional (site e Vicky) ──
+// bookedSlots: [{ timeSlot, totalDuration, professional? }]. Sem profissional (bloqueio geral ou evento
+// do Google) ocupa todos.
+export const ANY_PROFESSIONAL_ID = 'any';
+
+export function busyForProfessional(bookedSlots = [], professional = null) {
+  if (!professional) return bookedSlots;
+  return bookedSlots.filter((b) => !b.professional || b.professional === professional);
+}
+
+export function getProfessionalSlots({ professional = null, professionals = [], bookedSlots = [], ...rest }) {
+  if (professional) return getAvailableSlots({ ...rest, bookedSlots: busyForProfessional(bookedSlots, professional) });
+  if (!professionals.length) return getAvailableSlots({ ...rest, bookedSlots });
+  const all = new Set();
+  for (const name of professionals) {
+    for (const slot of getAvailableSlots({ ...rest, bookedSlots: busyForProfessional(bookedSlots, name) })) all.add(slot);
+  }
+  return [...all].sort((a, b) => a - b);
+}
+
+// "Qualquer profissional": o primeiro da lista que está livre nesse horário.
+export function firstFreeProfessional({ timeSlot, professionals = [], bookedSlots = [], ...rest }) {
+  return professionals.find((name) => getAvailableSlots({ ...rest, bookedSlots: busyForProfessional(bookedSlots, name) }).includes(timeSlot)) || null;
+}

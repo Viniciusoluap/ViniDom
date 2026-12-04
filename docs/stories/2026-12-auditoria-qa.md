@@ -12,7 +12,7 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
 
 ## 🔴 Prioridade alta
 
-- [ ] **A1. Site e Vicky não oferecem os horários do Cassiano.** A disponibilidade é calculada para o salão todo antes de escolher o profissional (`src/pages/Booking.jsx` etapas Serviço → Data & Hora → Profissional; `api/booking-availability.js` sem filtro de profissional; RPC `create_public_booking_v2` confere conflito no salão todo; `api/_agent.js` `freeSlots` idem). Efeito real: 03/12 e 04/12 sem nenhum horário no site.
+- [x] **A1. Site e Vicky não oferecem os horários do Cassiano.** A disponibilidade é calculada para o salão todo antes de escolher o profissional (`src/pages/Booking.jsx` etapas Serviço → Data & Hora → Profissional; `api/booking-availability.js` sem filtro de profissional; RPC `create_public_booking_v2` confere conflito no salão todo; `api/_agent.js` `freeSlots` idem). Efeito real: 03/12 e 04/12 sem nenhum horário no site.
   *Correção:* escolher o profissional antes da data (ou "qualquer profissional" pela união dos horários), filtrar disponibilidade e RPC por `professional_name`, mesma regra na Vicky.
 - [ ] **A2. Site mostra e aceita horários de hoje que já passaram.** `getAvailableSlots` não tem `notBefore`; RPC só valida 0–1439.
   *Correção:* filtrar pelo horário atual (Fortaleza) no site e recusar no servidor.

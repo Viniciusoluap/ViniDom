@@ -170,10 +170,11 @@ export async function getSlotsForDate(date) {
     }));
   } else {
     result = loadLocal()
-      .filter(b => b.dateKey === key && b.status !== 'cancelled')
+      .filter(b => b.dateKey === key && b.status !== 'cancelled' && b.status !== 'no_show')
       .map(b => ({
         timeSlot: b.timeSlot,
         totalDuration: b.operationalDuration || (b.totalDuration === 90 ? 120 : b.totalDuration),
+        professional: b.professional || null,
       }));
   }
 

@@ -6,7 +6,6 @@ import CalendarPicker from '../components/CalendarPicker';
 import TimeSlotPicker from '../components/TimeSlotPicker';
 import BookingForm from '../components/BookingForm';
 import BookingSummary from '../components/BookingSummary';
-import { useAvailableSlots } from '../hooks/useAvailableSlots';
 import { useServices } from '../hooks/useServices';
 import { dateToKey } from '../utils/dateFormatter';
 import { buildWhatsAppLink } from '../utils/whatsappFormatter';
@@ -15,11 +14,12 @@ import { sendBookingConfirmation } from '../utils/emailService';
 import { loadStaff } from '../utils/staffService';
 import { getDurationTotals, normalizeServicesForBooking } from '../utils/bookingDuration';
 import { getCalendarBookedSlots } from '../utils/calendarService';
-import { loadAvailability } from '../utils/availability';
+import { ANY_PROFESSIONAL_ID, firstFreeProfessional, getProfessionalSlots, loadAvailability } from '../utils/availability';
 import { loadClients } from '../utils/clientService';
 import { supabase } from '../lib/supabase';
 
-const STEPS = ['Serviço', 'Data & Hora', 'Profissional', 'Seus Dados', 'Confirmar'];
+const STEPS = ['Serviço', 'Profissional', 'Data & Hora', 'Seus Dados', 'Confirmar'];
+const ANY_STAFF = { id: ANY_PROFESSIONAL_ID, name: 'Primeiro disponível', role: 'Qualquer profissional', initials: '★', color: '#b08d57' };
 const EMPTY_CLIENT = { name: '', phone: '', email: '', notes: '', birthdate: '' };
 
 export default function Booking() {
@@ -33,7 +33,7 @@ export default function Booking() {
   const [selectedDate, setSelectedDate]         = useState(null);
   const [selectedSlot, setSelectedSlot]         = useState(null);
   const [staffList]                             = useState(() => loadStaff());
-  const [selectedStaff, setSelectedStaff]       = useState(() => loadStaff()[0]);
+  const [selectedStaff, setSelectedStaff]       = useState(null);
   const [client, setClient]                     = useState(EMPTY_CLIENT);
   const [registeredClients, setRegisteredClients] = useState([]);
   const [internalRole, setInternalRole] = useState(null);
@@ -86,12 +86,30 @@ export default function Booking() {
     return () => { availabilityRequest.current += 1; };
   }, [selectedDate, availabilityAttempt]);
 
-  const slots = useAvailableSlots({
+  // Horários do profissional escolhido; "Primeiro disponível" junta os horários de todos.
+  const isAnyStaff = selectedStaff?.id === ANY_PROFESSIONAL_ID;
+  const professionalNames = staffList.map(member => member.name);
+  const slotArgs = {
     date: availabilityStatus === 'success' ? selectedDate : null,
     totalDuration,
     services: selectedServices,
     bookedSlots,
-  });
+    professionals: professionalNames,
+  };
+  const staffName = isAnyStaff ? null : selectedStaff?.name || null;
+  const slots = getProfessionalSlots({ ...slotArgs, professional: staffName });
+  const assignedProfessional = isAnyStaff && selectedSlot !== null
+    ? firstFreeProfessional({ ...slotArgs, timeSlot: selectedSlot })
+    : selectedStaff?.name || null;
+
+  const chooseStaff = (member) => {
+    setSelectedStaff(member);
+    availabilityRequest.current += 1;
+    setSelectedDate(null);
+    setSelectedSlot(null);
+    setBookedSlots([]);
+    setAvailabilityStatus('idle');
+  };
 
   const toggleService = (service) => {
     setSelectedServices(prev =>
@@ -123,8 +141,8 @@ export default function Booking() {
 
   const canNext = () => {
     if (step === 0) return selectedServices.length > 0;
-    if (step === 1) return !!selectedDate && selectedSlot !== null;
-    if (step === 2) return !!selectedStaff;
+    if (step === 1) return !!selectedStaff;
+    if (step === 2) return !!selectedDate && selectedSlot !== null && !!assignedProfessional;
     return true;
   };
 
@@ -142,7 +160,7 @@ export default function Booking() {
         totalDuration,
         operationalDuration,
         totalPrice,
-        professional: selectedStaff?.name || null,
+        professional: assignedProfessional,
         client,
       });
       if (!internalRole) {
@@ -224,8 +242,56 @@ export default function Booking() {
         </div>
       )}
 
-      {/* Step 1 – Data & Hora */}
+      {/* Step 1 – Profissional */}
       {step === 1 && (
+        <div className="animate-slide-up max-w-lg mx-auto">
+          <h2 className="font-semibold text-brand-900 text-base mb-2 tracking-wide">Escolha o Profissional</h2>
+          <p className="text-brand-400 text-sm mb-6">Selecione com quem deseja ser atendido.</p>
+          <div className="space-y-3 mb-8">
+            {(internalRole === 'staff' ? [selectedStaff].filter(Boolean) : [ANY_STAFF, ...staffList]).map(member => {
+              const selected = selectedStaff?.id === member.id;
+              return (
+                <button
+                  key={member.id}
+                  onClick={() => chooseStaff(member)}
+                  className={`w-full flex items-center gap-4 p-4 border-2 transition-all text-left ${
+                    selected
+                      ? 'border-brand-900 bg-brand-900 text-white'
+                      : 'border-brand-100 bg-white hover:border-brand-900'
+                  }`}
+                >
+                  <div
+                    className="w-12 h-12 flex items-center justify-center font-bold text-sm shrink-0"
+                    style={{
+                      backgroundColor: selected ? 'rgba(255,255,255,0.2)' : member.color,
+                      color: 'white',
+                    }}
+                  >
+                    {member.initials}
+                  </div>
+                  <div>
+                    <p className={`font-bold text-sm ${selected ? 'text-white' : 'text-brand-900'}`}>{member.name}</p>
+                    <p className={`text-xs ${selected ? 'text-white/70' : 'text-brand-400'} tracking-widest uppercase mt-0.5`}>{member.role}</p>
+                  </div>
+                  {selected && (
+                    <span className="ml-auto text-xs font-semibold tracking-widest uppercase text-gold-300">✓ Selecionado</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex justify-between">
+            <button onClick={goBack} className="btn-secondary py-3">← Voltar</button>
+            <button onClick={goNext} disabled={!canNext()}
+              className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed">
+              Continuar →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 2 – Data & Hora */}
+      {step === 2 && (
         <div className="animate-slide-up">
           <div className="mb-6 flex flex-wrap gap-2">
             {selectedServices.map(s => (
@@ -275,54 +341,6 @@ export default function Booking() {
         </div>
       )}
 
-      {/* Step 2 – Profissional */}
-      {step === 2 && (
-        <div className="animate-slide-up max-w-lg mx-auto">
-          <h2 className="font-semibold text-brand-900 text-base mb-2 tracking-wide">Escolha o Profissional</h2>
-          <p className="text-brand-400 text-sm mb-6">Selecione com quem deseja ser atendido.</p>
-          <div className="space-y-3 mb-8">
-            {(internalRole === 'staff' ? [selectedStaff].filter(Boolean) : staffList).map(member => {
-              const selected = selectedStaff?.id === member.id;
-              return (
-                <button
-                  key={member.id}
-                  onClick={() => setSelectedStaff(member)}
-                  className={`w-full flex items-center gap-4 p-4 border-2 transition-all text-left ${
-                    selected
-                      ? 'border-brand-900 bg-brand-900 text-white'
-                      : 'border-brand-100 bg-white hover:border-brand-900'
-                  }`}
-                >
-                  <div
-                    className="w-12 h-12 flex items-center justify-center font-bold text-sm shrink-0"
-                    style={{
-                      backgroundColor: selected ? 'rgba(255,255,255,0.2)' : member.color,
-                      color: 'white',
-                    }}
-                  >
-                    {member.initials}
-                  </div>
-                  <div>
-                    <p className={`font-bold text-sm ${selected ? 'text-white' : 'text-brand-900'}`}>{member.name}</p>
-                    <p className={`text-xs ${selected ? 'text-white/70' : 'text-brand-400'} tracking-widest uppercase mt-0.5`}>{member.role}</p>
-                  </div>
-                  {selected && (
-                    <span className="ml-auto text-xs font-semibold tracking-widest uppercase text-gold-300">✓ Selecionado</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex justify-between">
-            <button onClick={goBack} className="btn-secondary py-3">← Voltar</button>
-            <button onClick={goNext} disabled={!canNext()}
-              className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed">
-              Continuar →
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Step 3 – Dados */}
       {step === 3 && (
         <div className="animate-slide-up max-w-lg mx-auto">
@@ -355,7 +373,7 @@ export default function Booking() {
             totalDuration={totalDuration}
             totalPrice={totalPrice}
             client={client}
-            professional={selectedStaff}
+            professional={assignedProfessional ? { ...selectedStaff, name: assignedProfessional } : selectedStaff}
             onConfirm={handleConfirm}
             onBack={goBack}
             loading={loading}
