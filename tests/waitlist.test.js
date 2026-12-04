@@ -116,6 +116,17 @@ test('mensagem da oferta pede SIM ou NÃO em até 20 minutos', () => {
   assert.equal(resolveServices([]), null);
 });
 
+test('às 7h a vaga que esperou a noite já é oferecida', async () => {
+  const db = memoryDb({ integration_settings: SETTINGS, waitlist_openings: [opening()], waitlist_entries: [entry({ id: 'e-1' })], bookings: [] });
+  const fetch = mockFetch();
+  try {
+    await processWaitlist(db, { now: Date.parse('2026-11-19T10:00:00Z') }); // 7h em Fortaleza
+    assert.equal(fetch.sent.length, 1);
+  } finally {
+    fetch.restore();
+  }
+});
+
 test('vaga aberta é oferecida ao primeiro da fila, um por vez', async () => {
   const db = memoryDb({
     integration_settings: SETTINGS,
@@ -170,6 +181,9 @@ test('respeita a preferência de profissional e não oferece fora do horário de
   try {
     const night = Date.parse('2026-11-19T01:00:00Z'); // 22h do dia anterior em Fortaleza
     await processWaitlist(db, { now: night });
+    assert.equal(db.tables.waitlist_openings[0].status, 'pending');
+    const sixAm = Date.parse('2026-11-19T09:00:00Z'); // 6h em Fortaleza: ainda espera
+    await processWaitlist(db, { now: sixAm });
     assert.equal(db.tables.waitlist_openings[0].status, 'pending');
     await processWaitlist(db, { now: NOW });
     assert.equal(fetch.sent.length, 0);

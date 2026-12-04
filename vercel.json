@@ -31,7 +31,7 @@
     },
     {
       "path": "/api/waitlist",
-      "schedule": "*/5 12-23 * * *"
+      "schedule": "*/5 10-22 * * *"
     }
   ],
   "rewrites": [

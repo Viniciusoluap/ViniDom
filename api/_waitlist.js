@@ -16,7 +16,7 @@ import { channelReady, getChannel, sendMessages } from './_channel.js';
 // Com SIM, o horário é agendado na agenda do profissional da vaga e o número de avisos do salão é avisado.
 export const OFFER_MINUTES = 20;
 const LEAD_MINUTES = 30; // não oferece vaga que começa em menos de 30 min
-const SEND_FROM = 9; // ofertas só das 9h às 20h (horário local)
+const SEND_FROM = 7; // ofertas só das 7h às 20h (horário local); vaga aberta fora disso espera até as 7h
 const SEND_UNTIL = 20;
 
 const normalizeName = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
