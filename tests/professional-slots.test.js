@@ -65,3 +65,17 @@ test('A2: servidor recusa horário que já passou no agendamento público', asyn
   assert.equal(out.status, 400);
   assert.match(out.payload.error, /já passou/);
 });
+
+test('A6: agendamento público recusa serviço inválido, dia fechado e fora do expediente', async () => {
+  const { createBookingRecord } = await import('../api/bookings.js');
+  const today = localNow().dateKey;
+  let open = addDaysToKey(today, 2); while (!isOpenDay(open)) open = addDaysToKey(open, 1);
+  let closed = addDaysToKey(today, 2); while (isOpenDay(closed)) closed = addDaysToKey(closed, 1);
+  const base = { services: [{ id: CORTE.id, price: 1 }], dateKey: open, date: 'x', timeSlot: 600, totalDuration: 5, operationalDuration: 5, totalPrice: 1,
+    client: { name: 'Teste', phone: '(99) 99999-0000' } };
+  assert.match((await createBookingRecord({ ...base, services: [{ id: 9999 }] })).payload.error, /Serviço inválido/);
+  assert.match((await createBookingRecord({ ...base, dateKey: closed })).payload.error, /não abre/);
+  assert.match((await createBookingRecord({ ...base, timeSlot: 22 * 60 })).payload.error, /fora do expediente/);
+  // Dados válidos (preço falso de R$ 1 é ignorado): passa das validações e só para por falta de banco no teste.
+  assert.equal((await createBookingRecord(base)).status, 503);
+});

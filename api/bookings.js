@@ -1,9 +1,13 @@
-import { localNow } from '../src/server/agentUtils.js';
+import { addDaysToKey, isOpenDay, localNow } from '../src/server/agentUtils.js';
+import { SERVICES } from '../src/utils/constants.js';
+import { getAvailableSlots } from '../src/utils/availability.js';
+import { getDurationTotals, normalizeServicesForBooking } from '../src/utils/bookingDuration.js';
 import crypto from 'node:crypto';
 import { getCalendarConfig, isCalendarConfigured, upsertCalendarEvent } from './_calendar.js';
 import { getAdminClient, parseBody, publicBookingFromRow, sendJson } from '../src/server/supabaseServer.js';
 
 const MAX_SERVICES = 10;
+const BOOKING_HORIZON_DAYS = 60;
 
 function validDateKey(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
@@ -38,12 +42,31 @@ function result(status, payload) {
 export async function createBookingRecord(body, { rpcName = 'create_public_booking_v2' } = {}) {
   if (!validBookingBody(body)) return result(400, { error: 'Dados de agendamento inválidos.' });
 
-  // Site e Vicky: não aceitam data ou horário que já passou (horário de Fortaleza).
+  // Site e Vicky: o servidor não confia no navegador (A6). Serviços, preço e duração saem do catálogo;
+  // data no passado, dia fechado ou fora do expediente são recusados (horário de Fortaleza).
   if (rpcName === 'create_public_booking_v2') {
     const local = localNow();
     if (body.dateKey < local.dateKey || (body.dateKey === local.dateKey && body.timeSlot <= local.minutes)) {
       return result(400, { error: 'Esse horário já passou. Escolha outro.' });
     }
+    if (body.dateKey > addDaysToKey(local.dateKey, BOOKING_HORIZON_DAYS)) {
+      return result(400, { error: 'Só agendamos até 60 dias à frente.' });
+    }
+    const catalog = body.services.map((item) => SERVICES.find((service) => service.id === Number(item?.id)));
+    if (catalog.some((service) => !service) || new Set(catalog.map((s) => s.id)).size !== catalog.length) {
+      return result(400, { error: 'Serviço inválido.' });
+    }
+    const { commercialDuration, operationalDuration } = getDurationTotals(catalog);
+    if (!isOpenDay(body.dateKey)) return result(400, { error: 'O salão não abre neste dia.' });
+    const grid = getAvailableSlots({ date: new Date(`${body.dateKey}T12:00:00Z`), totalDuration: commercialDuration, services: catalog });
+    if (!grid.includes(body.timeSlot)) return result(400, { error: 'Horário fora do expediente.' });
+    body = {
+      ...body,
+      services: normalizeServicesForBooking(catalog),
+      totalDuration: commercialDuration,
+      operationalDuration,
+      totalPrice: catalog.reduce((sum, service) => sum + service.price, 0),
+    };
   }
 
   const supabase = getAdminClient();
