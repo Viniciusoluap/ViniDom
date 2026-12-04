@@ -214,7 +214,9 @@ export async function updateBookingStatus(id, status) {
     }
   }
   if (import.meta.env.PROD && supabase) {
-    await syncBookingWithCalendar(id, status === 'cancelled' ? 'cancel' : 'upsert');
+    // M12: o status já foi gravado; falha no Google não pode virar erro na tela (o cron diário reconcilia).
+    await syncBookingWithCalendar(id, status === 'cancelled' ? 'cancel' : 'upsert')
+      .catch(err => console.error('[Google Agenda] sincronização adiada:', err?.message));
   }
   saveLocal(local.map(b => b.id === id ? { ...b, status } : b));
 }
@@ -266,7 +268,8 @@ export async function updateBooking(id, patch) {
     }
   }
   if (import.meta.env.PROD && supabase) {
-    await syncBookingWithCalendar(id, 'upsert');
+    await syncBookingWithCalendar(id, 'upsert')
+      .catch(err => console.error('[Google Agenda] sincronização adiada:', err?.message));
   }
   saveLocal(local.map(b => b.id === id ? { ...b, ...patch } : b));
 }

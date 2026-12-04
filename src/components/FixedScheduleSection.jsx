@@ -99,6 +99,11 @@ export default function FixedScheduleSection({ clientName, clientPhone, bookings
             <span className="block text-brand-400">
               Desde {shortDate(item.start_date)}{item.end_date ? ` até ${shortDate(item.end_date)}` : ' (sem data final)'}{item.nextDate ? ` · próximo ${shortDate(item.nextDate)}` : ''}
             </span>
+            {(item.skipped_dates || []).length > 0 && (
+              <span className="block text-amber-700">
+                Não marcado (horário ocupado): {item.skipped_dates.slice(0, 6).map(shortDate).join(', ')}{item.skipped_dates.length > 6 ? '…' : ''}
+              </span>
+            )}
           </span>
           <button type="button" onClick={() => remove(item)} disabled={busy} className="text-brand-300 hover:text-red-600 p-1" aria-label="Encerrar horário fixo"><Trash2 size={14} /></button>
         </div>

@@ -52,3 +52,13 @@ test('feed .ics: evento com fuso, profissional e texto escapado', async () => {
   assert.match(ics, /SUMMARY:Ana\\; Souza — Barba · Cassiano/);
   assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
 });
+
+test('M5: horário fixo de cliente só esbarra na agenda do próprio profissional', () => {
+  const series = { kind: 'client', time_slot: 600, duration: 40, professional_name: 'Vinicius Cavalcante' };
+  const outro = [{ time_slot: 600, total_duration: 40, status: 'confirmed', professional_name: 'Cassiano' }];
+  const proprio = [{ time_slot: 600, total_duration: 40, status: 'confirmed', professional_name: 'Vinicius Cavalcante' }];
+  const geral = [{ time_slot: 600, total_duration: 40, status: 'confirmed', professional_name: null }];
+  assert.equal(conflicts(outro, series), false);
+  assert.equal(conflicts(proprio, series), true);
+  assert.equal(conflicts(geral, series), true);
+});
