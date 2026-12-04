@@ -239,3 +239,18 @@ test('histórico: mensagem de ontem vem marcada com a data e o agendamento de ho
   assert.equal(relativeDay(addDaysToKey(TODAY, 1), TODAY), 'AMANHÃ, ');
   assert.equal(toWhatsAppFormat('[enviada em quinta 03/12 17:45 — mensagem antiga] Oi!'), 'Oi!');
 });
+
+test('conferência final: "amanhã" errado para um horário de hoje é corrigido antes de enviar', async () => {
+  const { fixRelativeDates } = await import('../api/_agent.js');
+  const tomorrow = addDaysToKey(TODAY, 1);
+  const bookings = [{ date_key: TODAY, time_slot: 16 * 60 + 50 }];
+  const fixed = fixRelativeDates('Desculpe! Pode confirmar seu horário de amanhã às 16:50 (Corte)? SIM ou NÃO', bookings, NOW);
+  assert.match(fixed, /de hoje, \p{L}+ \d{2}\/\d{2} às 16:50 \(Corte\)/u);
+  assert.match(fixRelativeDates('Presença confirmada! Até amanhã às 16:50.', bookings, NOW), /Até hoje, .+ às 16:50\./);
+  // Certo continua igual; horário sem agendamento não é tocado.
+  assert.equal(fixRelativeDates('Até hoje às 16:50.', bookings, NOW), 'Até hoje às 16:50.');
+  assert.equal(fixRelativeDates('Temos amanhã às 10:00 livre.', bookings, NOW), 'Temos amanhã às 10:00 livre.');
+  // "hoje" errado para um horário de amanhã.
+  const amanha = [{ date_key: tomorrow, time_slot: 15 * 60 }];
+  assert.match(fixRelativeDates('Hoje às 15:00, combinado?', amanha, NOW), /^Amanhã, .+ às 15:00, combinado\?$/);
+});
