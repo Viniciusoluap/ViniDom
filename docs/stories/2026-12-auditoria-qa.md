@@ -24,7 +24,7 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
   *Correção:* tabelas `staff` e `expenses` no Supabase (RLS), desativar revoga o acesso (`app_metadata.active`) por endpoint de admin.
 - [x] **A6. Segurança.** (a) `POST /api/bookings` aceita preço, serviços, duração, data passada e horário livres vindos do navegador; (b) policies de `clients` usam só o papel e não `is_team_member()` (funcionário desativado ainda lê/altera clientes pela API).
   *Correção:* recalcular serviços/preço/duração no servidor e validar expediente/data; recriar policies de `clients` com `is_team_member()`.
-- [ ] **A7. Visão Dia: dois clientes no mesmo horário (profissionais diferentes) ficam um em cima do outro.** `Agenda.jsx` blocos `absolute left-2 right-2`.
+- [x] **A7. Visão Dia: dois clientes no mesmo horário (profissionais diferentes) ficam um em cima do outro.** `Agenda.jsx` blocos `absolute left-2 right-2`.
   *Correção:* colunas por profissional ou faixas lado a lado.
 
 ## 🟡 Prioridade média
