@@ -47,3 +47,11 @@ test('A7: atendimentos sobrepostos ficam lado a lado na visão Dia', async () =>
   assert.deepEqual(lanes.b, { lane: 1, lanes: 2 });
   assert.deepEqual(lanes.c, { lane: 0, lanes: 1 });
 });
+
+test('B7: consulta de cliente devolve só o primeiro nome e limita tentativas', async () => {
+  const { allowLookup, firstNameOnly } = await import('../api/client-lookup.js');
+  assert.equal(firstNameOnly('Maria da Silva'), 'Maria');
+  const results = Array.from({ length: 21 }, () => allowLookup('1.2.3.4', 1000));
+  assert.equal(results.filter(Boolean).length, 20);
+  assert.equal(allowLookup('1.2.3.4', 1000 + 11 * 60_000), true);
+});

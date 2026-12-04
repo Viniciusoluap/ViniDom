@@ -3,7 +3,7 @@ handoff:
   timestamp: "2026-12-03T23:30:00Z"
   from_agent: "qa"
   to_agent: "dev"
-  consumed: false
+  consumed: true
   last_command: "*review"
   story_context:
     story_id: "AUD-2026-12"

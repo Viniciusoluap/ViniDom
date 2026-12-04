@@ -159,12 +159,14 @@ export default function WhatsAppConversations({ connected, openTarget = null }) 
     if (!openTarget) return;
     const digits = String(openTarget.phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
     if (!/^\d{10,11}$/.test(digits)) return;
-    setNewChat({ key: digits, name: openTarget.name || openTarget.phone, phone: openTarget.phone, phoneDigits: digits });
-    setSelectedKey(digits);
-    setMessages([]);
-    setThreadLoaded(false);
-    setThreadError('');
-    setDraft(openTarget.draft || '');
+    queueMicrotask(() => {
+      setNewChat({ key: digits, name: openTarget.name || openTarget.phone, phone: openTarget.phone, phoneDigits: digits });
+      setSelectedKey(digits);
+      setMessages([]);
+      setThreadLoaded(false);
+      setThreadError('');
+      setDraft(openTarget.draft || '');
+    });
   }, [openTarget]);
 
   const openChat = (key) => {

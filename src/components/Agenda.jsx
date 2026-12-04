@@ -236,11 +236,16 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
         <div className="flex items-center gap-2.5">
           <GoogleCalIcon />
           <span className="text-sm font-semibold text-brand-900">Google Agenda automático</span>
-          <span className={`text-[10px] font-bold px-2 py-0.5 ${
-            gcalStatus?.configured ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
-          }`}>
-            {gcalStatus?.configured ? '✓ Backend configurado' : 'Aguardando configuração'}
-          </span>
+          {(() => {
+            // B5: verde só com o Google configurado e sem falhas nos próximos horários.
+            const failed = gcalStatus?.upcoming?.failed || 0;
+            const ok = gcalStatus?.configured && !failed;
+            return (
+              <span className={`text-[10px] font-bold px-2 py-0.5 ${ok ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                {!gcalStatus?.configured ? 'Aguardando configuração' : failed ? `${failed} com falha` : '✓ Sincronizando'}
+              </span>
+            );
+          })()}
         </div>
         <p className="mt-2 text-xs text-brand-400 leading-relaxed">
           As reservas do site usam duração operacional, sincronização idempotente e atualização automática do evento. A configuração do Google fica protegida no servidor; não há mais Client ID ou token no navegador.

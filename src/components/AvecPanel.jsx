@@ -30,7 +30,7 @@ export default function AvecPanel() {
     }
   };
 
-  useEffect(() => { void call(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { queueMicrotask(() => { void call(); }); }, []);
 
   const copy = async () => {
     try {

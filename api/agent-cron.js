@@ -26,7 +26,7 @@ export default async function handler(req, res) {
   const today = localNow().dateKey;
   const [bookingsResult, clientsResult, logResult] = await Promise.all([
     supabase.from('bookings')
-      .select('id, date_key, time_slot, services, client_name, client_phone, client_confirmed_at, created_at')
+      .select('id, date_key, time_slot, services, client_name, client_phone, client_confirmed_at, created_at, status')
       .neq('status', 'cancelled')
       .gte('date_key', addDaysToKey(today, -60))
       .lte('date_key', addDaysToKey(today, 1))

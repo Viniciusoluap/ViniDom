@@ -28,9 +28,9 @@ export default function InternalBookingForm({ date, staff, fixedProfessional, on
 
   // Horários livres vêm do servidor: agenda das 9h às 19h, por profissional, com 10 min de intervalo.
   useEffect(() => {
-    if (!serviceIds.length || !professional || !dateKey) { setAvailability({ status: 'idle', slots: [] }); return undefined; }
+    if (!serviceIds.length || !professional || !dateKey) { queueMicrotask(() => setAvailability({ status: 'idle', slots: [] })); return undefined; }
     let active = true;
-    setAvailability({ status: 'loading', slots: [] });
+    queueMicrotask(() => { if (active) setAvailability({ status: 'loading', slots: [] }); });
     (async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();

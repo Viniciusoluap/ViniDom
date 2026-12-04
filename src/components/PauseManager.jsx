@@ -21,7 +21,7 @@ export default function PauseManager({ date, staff, onClose, onChanged }) {
     const { ok, data } = await apiFetch('/api/booking-series?kind=pause');
     if (ok) setSeries(data.series || []);
   };
-  useEffect(() => { load().catch(() => {}); }, []);
+  useEffect(() => { queueMicrotask(() => { load().catch(() => {}); }); }, []);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 

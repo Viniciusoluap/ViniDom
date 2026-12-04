@@ -134,15 +134,15 @@ export default function Admin() {
   };
 
   return (
-    <div className="flex-1 pt-24 pb-16 px-6 max-w-6xl mx-auto w-full animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
+    <div className="flex-1 pt-24 pb-16 px-4 sm:px-6 max-w-6xl mx-auto w-full animate-fade-in">
+      {/* Header — B9: em telas estreitas (360 px) os botões descem para a linha de baixo. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex items-center gap-4 min-w-0">
           <div className="w-10 h-10 bg-brand-900 flex items-center justify-center">
             <BarChart3 size={18} className="text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-brand-900 tracking-wide">{isAdmin ? 'Painel Administrativo' : 'Painel da Equipe'}</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-brand-900 tracking-wide">{isAdmin ? 'Painel Administrativo' : 'Painel da Equipe'}</h1>
             <p className="text-brand-400 text-xs tracking-widest uppercase">Vinicius Cavalcante · Visão geral</p>
           </div>
         </div>
@@ -170,10 +170,17 @@ export default function Admin() {
           <span>Dados armazenados localmente neste dispositivo. Configure o Supabase para salvar na nuvem.</span>
         </div>
       )}
-      {supabase && (
+      {/* B5: o selo só fica verde quando os dados realmente carregaram. */}
+      {supabase && !bookingsError && !loading && (
         <div className="bg-green-50 border border-green-200 px-4 py-3 mb-5 text-xs text-green-700 flex items-center gap-2">
           <span>✅</span>
           <span>Conectado ao banco de dados na nuvem.</span>
+        </div>
+      )}
+      {supabase && bookingsError && (
+        <div className="bg-red-50 border border-red-200 px-4 py-3 mb-5 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>⚠️ Não foi possível carregar os dados do banco: {bookingsError}</span>
+          <button type="button" onClick={reloadBookings} className="underline shrink-0">Tentar de novo</button>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 # Auditoria QA (dez/2026) — correções pendentes
 
-Status: **Aprovado para correção (aguardando execução)**
+Status: **Concluído (04/12/2026, PRs #66–#77)**
 Origem: varredura somente leitura feita com o agente @qa (Quinn) em 03/12/2026: 3 auditorias de código (agenda/agendamentos, WhatsApp/Vicky, painel/segurança), testes de tela no site real (iPad e celular) e no painel com cópia dos dados reais, e consultas só de leitura no banco.
 Ordem combinada: prioridade alta → média → baixa.
 
@@ -45,15 +45,15 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
 
 ## ⚪ Prioridade baixa
 
-- [ ] **B1.** Pausas < 15 min nunca sincronizam com o Google (`_calendar.js` mínimo 15).
-- [ ] **B2.** Encerrar série só apaga os eventos do Google no cron do dia seguinte; DELETE 404/410 vira falha eterna.
-- [ ] **B3.** Pós-atendimento e retorno são enviados para quem faltou (`_followups.js`).
+- [x] **B1.** Pausas < 15 min nunca sincronizam com o Google (`_calendar.js` mínimo 15).
+- [x] **B2.** Encerrar série só apaga os eventos do Google no cron do dia seguinte; DELETE 404/410 vira falha eterna.
+- [x] **B3.** Pós-atendimento e retorno são enviados para quem faltou (`_followups.js`).
 - [x] **B4.** Contabilidade: "1.234,56" vira R$ 1,23 (parse de milhar).
-- [ ] **B5.** Selos enganosos: "Conectado ao banco" e "Backend configurado" verdes mesmo com falhas.
-- [ ] **B6.** DAS do MEI só nos meses com receita e valores fixos de 2025.
-- [ ] **B7.** `client-lookup` devolve o nome completo de qualquer telefone sem limite de tentativas.
+- [x] **B5.** Selos enganosos: "Conectado ao banco" e "Backend configurado" verdes mesmo com falhas.
+- [x] **B6.** DAS do MEI só nos meses com receita e valores fixos de 2025.
+- [x] **B7.** `client-lookup` devolve o nome completo de qualquer telefone sem limite de tentativas.
 - [x] **B8.** Datas agrupadas por `new Date(b.date)` em vez de `dateKey` (formatos diferentes de `date` entre site, painel e Vicky).
-- [ ] **B9.** 13 avisos de lint (`set-state-in-effect`, `exhaustive-deps`); cabeçalho do painel sem quebra em 360 px.
+- [x] **B9.** 13 avisos de lint (`set-state-in-effect`, `exhaustive-deps`); cabeçalho do painel sem quebra em 360 px.
 
 ---
 

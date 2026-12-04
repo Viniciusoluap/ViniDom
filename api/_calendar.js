@@ -82,7 +82,9 @@ async function calendarRequest(path, options = {}, config = getCalendarConfig())
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const reason = data?.error?.errors?.[0]?.reason || data?.error?.status || 'calendar_request_failed';
-    throw new Error(`Google Calendar: ${reason}`);
+    const error = new Error(`Google Calendar: ${reason}`);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -115,7 +117,7 @@ function serviceNames(booking) {
 export function buildCalendarEvent(booking, config = getCalendarConfig()) {
   const startDateTime = slotToDateTime(booking.dateKey, booking.timeSlot, config.timeZoneOffset);
   const operationalDuration = Number(booking.operationalDuration || booking.totalDuration || 0);
-  if (!Number.isInteger(operationalDuration) || operationalDuration < 15 || operationalDuration > 720) {
+  if (!Number.isInteger(operationalDuration) || operationalDuration < 5 || operationalDuration > 720) {
     throw new Error('Duração operacional de reserva inválida.');
   }
   const clientName = String(booking.client?.name || 'Cliente').trim().slice(0, 120);
@@ -184,9 +186,15 @@ export async function upsertCalendarEvent(booking, config = getCalendarConfig())
 export async function deleteCalendarEvent(eventId, config = getCalendarConfig()) {
   if (!eventId) return;
   const calendarId = encodedCalendarId(config.calendarId);
-  await calendarRequest(`/calendars/${calendarId}/events/${encodeURIComponent(eventId)}`, {
-    method: 'DELETE',
-  }, config);
+  try {
+    await calendarRequest(`/calendars/${calendarId}/events/${encodeURIComponent(eventId)}`, {
+      method: 'DELETE',
+    }, config);
+  } catch (error) {
+    // B2: evento que já não existe no Google (apagado lá) conta como removido, não como falha eterna.
+    if (error.status === 404 || error.status === 410) return;
+    throw error;
+  }
 }
 
 export async function listBusyEvents({ timeMin, timeMax }, config = getCalendarConfig()) {
