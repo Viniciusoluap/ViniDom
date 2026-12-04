@@ -38,7 +38,7 @@ export default function Admin() {
     updateClient,
     deleteClient,
   } = useBookings(authed);
-  const { staff, addMember, updateMember, deleteMember } = useStaff();
+  const { staff, addMember, updateMember, deleteMember } = useStaff(authed);
 
   useEffect(() => {
     // Remove apenas a marca de sessão legada; ela nunca é usada como autorização.

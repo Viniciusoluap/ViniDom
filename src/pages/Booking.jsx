@@ -11,7 +11,7 @@ import { dateToKey } from '../utils/dateFormatter';
 import { buildWhatsAppLink } from '../utils/whatsappFormatter';
 import { addBooking, getSlotsForDate } from '../utils/bookingService';
 import { sendBookingConfirmation } from '../utils/emailService';
-import { loadStaff } from '../utils/staffService';
+import { fetchPublicStaff, loadStaff } from '../utils/staffService';
 import { getDurationTotals, normalizeServicesForBooking } from '../utils/bookingDuration';
 import { getCalendarBookedSlots } from '../utils/calendarService';
 import { ANY_PROFESSIONAL_ID, firstFreeProfessional, getProfessionalSlots, loadAvailability } from '../utils/availability';
@@ -33,7 +33,7 @@ export default function Booking() {
   const [selectedServices, setSelectedServices] = useState(() => requestedService ? [requestedService] : []);
   const [selectedDate, setSelectedDate]         = useState(null);
   const [selectedSlot, setSelectedSlot]         = useState(null);
-  const [staffList]                             = useState(() => loadStaff());
+  const [staffList, setStaffList]               = useState(() => loadStaff());
   const [selectedStaff, setSelectedStaff]       = useState(null);
   const [client, setClient]                     = useState(EMPTY_CLIENT);
   const [registeredClients, setRegisteredClients] = useState([]);
@@ -54,7 +54,7 @@ export default function Booking() {
       setInternalRole(role);
       if (role === 'staff' && data.user.app_metadata.professional_name) {
         const name = data.user.app_metadata.professional_name;
-        setSelectedStaff(loadStaff().find(s => s.name === name) || { name });
+        setSelectedStaff(loadStaff().find(s => s.name === name) || { id: name, name });
       }
       try {
         const clients = await loadClients();
@@ -63,6 +63,13 @@ export default function Booking() {
     });
     return () => { active = false; };
   }, [searchParams]);
+
+  // Equipe ativa vem do banco; sem conexão, fica a lista padrão.
+  useEffect(() => {
+    let active = true;
+    fetchPublicStaff().then((list) => { if (active) setStaffList(list); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const { commercialDuration: totalDuration, operationalDuration } = getDurationTotals(selectedServices);
   const totalPrice = selectedServices.reduce((s, svc) => s + svc.price, 0);

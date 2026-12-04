@@ -1,71 +1,49 @@
 import { STAFF as DEFAULT_STAFF } from './constants';
+import { apiFetch } from './apiFetch';
 
-const KEY = 'vcvisagismo_staff';
-
-function sanitizeMember(member) {
-  if (!member || typeof member !== 'object') return null;
-  const safeMember = { ...member };
-  delete safeMember.password;
-  return safeMember;
-}
-
-function sanitizeStaff(staff) {
-  return Array.isArray(staff) ? staff.map(sanitizeMember).filter(Boolean) : [];
-}
+// A equipe fica no banco (/api/staff). O que estava salvo no aparelho é importado uma vez pelo admin.
+const LEGACY_KEY = 'vcvisagismo_staff';
+const MIGRATED_KEY = 'vcvisagismo_staff_migrated';
 
 export function loadStaff() {
+  return DEFAULT_STAFF.map((member) => ({ ...member, active: true }));
+}
+
+// Site público: só os profissionais ativos, sem e-mail.
+export async function fetchPublicStaff() {
+  const response = await fetch('/api/staff', { headers: { Accept: 'application/json' } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !Array.isArray(data.staff) || !data.staff.length) throw new Error('Equipe indisponível.');
+  return data.staff;
+}
+
+export async function fetchTeamStaff() {
+  const { ok, data } = await apiFetch('/api/staff');
+  if (!ok || !Array.isArray(data.staff)) throw new Error(data?.error || 'Não foi possível carregar a equipe.');
+  return data.staff;
+}
+
+export async function importLegacyStaff() {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const stored = sanitizeStaff(parsed);
-      // Funcionário novo do cadastro padrão entra também em quem já tinha a lista salva neste aparelho,
-      // a não ser que tenha sido excluído aqui de propósito.
-      const removed = removedIds();
-      const missing = DEFAULT_STAFF.filter(d => !removed.includes(d.id) && !stored.some(m => m.id === d.id || m.name === d.name));
-      const safe = [...stored, ...sanitizeStaff(missing)];
-      // Remove senhas legadas do armazenamento local assim que o app é aberto.
-      localStorage.setItem(KEY, JSON.stringify(safe));
-      return safe;
+    if (localStorage.getItem(MIGRATED_KEY)) return;
+    const raw = localStorage.getItem(LEGACY_KEY);
+    const members = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(members) && members.length) {
+      const { ok } = await apiFetch('/api/staff', { method: 'POST', body: JSON.stringify({ action: 'import', members }) });
+      if (!ok) return; // funcionário (não admin) não importa; o admin importa quando abrir o painel
     }
+    localStorage.setItem(MIGRATED_KEY, new Date().toISOString());
   } catch {
-    // localStorage pode estar indisponível em modo privado ou durante SSR.
+    // sem armazenamento local
   }
-  return sanitizeStaff(DEFAULT_STAFF);
 }
 
-const REMOVED_KEY = 'vcvisagismo_staff_removed';
-
-function removedIds() {
-  try { return JSON.parse(localStorage.getItem(REMOVED_KEY) || '[]'); } catch { return []; }
+async function post(body) {
+  const { ok, data } = await apiFetch('/api/staff', { method: 'POST', body: JSON.stringify(body) });
+  if (!ok) throw new Error(data?.error || 'Não foi possível salvar.');
+  return data;
 }
 
-function persist(staff) {
-  localStorage.setItem(KEY, JSON.stringify(sanitizeStaff(staff)));
-}
-
-export function addStaffMember(staff, member) {
-  const initials = member.initials
-    || member.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  const next = [...staff, { ...member, id: Date.now(), initials }];
-  persist(next);
-  return sanitizeStaff(next);
-}
-
-export function updateStaffMember(staff, id, updates) {
-  const next = staff.map(m =>
-    m.id === id ? { ...m, ...updates, initials: updates.initials
-      || updates.name?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
-      || m.initials }
-    : m
-  );
-  persist(next);
-  return sanitizeStaff(next);
-}
-
-export function deleteStaffMember(staff, id) {
-  const next = staff.filter(m => m.id !== id);
-  persist(next);
-  try { localStorage.setItem(REMOVED_KEY, JSON.stringify([...new Set([...removedIds(), id])])); } catch { /* sem armazenamento local */ }
-  return sanitizeStaff(next);
-}
+export const addStaffMember = (member) => post({ action: 'add', member });
+export const updateStaffMember = (id, member) => post({ action: 'update', id, member });
+export const deleteStaffMember = (id) => post({ action: 'delete', id });

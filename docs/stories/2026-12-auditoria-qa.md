@@ -20,7 +20,7 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
   *Correção:* editar por endpoint/RPC no servidor com a mesma checagem de `create_team_booking` (ignorando a própria reserva).
 - [x] **A4. Contabilidade mostra R$ 0.** Só soma `attended` e há 74 atendimentos passados ainda `confirmed`.
   *Correção:* lista "pendentes de baixa" com marcação em lote (Atendido/Faltou) + aviso na Contabilidade.
-- [ ] **A5. Funcionários e despesas ficam só no aparelho (localStorage).** `staffService.js` e `Contabilidade.jsx` (`vcvisagismo_expenses`). Cada aparelho mostra uma coisa; "Desativar colaborador" não tira o acesso.
+- [x] **A5. Funcionários e despesas ficam só no aparelho (localStorage).** `staffService.js` e `Contabilidade.jsx` (`vcvisagismo_expenses`). Cada aparelho mostra uma coisa; "Desativar colaborador" não tira o acesso.
   *Correção:* tabelas `staff` e `expenses` no Supabase (RLS), desativar revoga o acesso (`app_metadata.active`) por endpoint de admin.
 - [ ] **A6. Segurança.** (a) `POST /api/bookings` aceita preço, serviços, duração, data passada e horário livres vindos do navegador; (b) policies de `clients` usam só o papel e não `is_team_member()` (funcionário desativado ainda lê/altera clientes pela API).
   *Correção:* recalcular serviços/preço/duração no servidor e validar expediente/data; recriar policies de `clients` com `is_team_member()`.
@@ -48,7 +48,7 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
 - [ ] **B1.** Pausas < 15 min nunca sincronizam com o Google (`_calendar.js` mínimo 15).
 - [ ] **B2.** Encerrar série só apaga os eventos do Google no cron do dia seguinte; DELETE 404/410 vira falha eterna.
 - [ ] **B3.** Pós-atendimento e retorno são enviados para quem faltou (`_followups.js`).
-- [ ] **B4.** Contabilidade: "1.234,56" vira R$ 1,23 (parse de milhar).
+- [x] **B4.** Contabilidade: "1.234,56" vira R$ 1,23 (parse de milhar).
 - [ ] **B5.** Selos enganosos: "Conectado ao banco" e "Backend configurado" verdes mesmo com falhas.
 - [ ] **B6.** DAS do MEI só nos meses com receita e valores fixos de 2025.
 - [ ] **B7.** `client-lookup` devolve o nome completo de qualquer telefone sem limite de tentativas.
