@@ -12,6 +12,7 @@ handoff:
     current_task: "Executar correções da auditoria: alta (A1–A7) → média (M1–M13) → baixa (B1–B9)"
     branch: "claude/beauty-salon-booking-B2rY2"
   decisions:
+    - "Vicky parou em 18/11 porque o WhatsApp Web foi desconectado manualmente no celular (não foi a coexistência)"
     - "Vicky de volta ao WhatsApp Web (QR Code): API Oficial barrada pela Meta (erro 130497) até a verificação da conta; YCloud mantida para disparo"
     - "Salão de terça a sábado; equipe marca 9h–19h por profissional, nada começa às 19h"
     - "Ordem sugerida: A4, A1, A2, A3, A5, A6, depois o resto"
