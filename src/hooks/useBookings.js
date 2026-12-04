@@ -3,6 +3,7 @@ import {
   getAllBookings,
   cancelBooking as svcCancel,
   updateBookingStatus as svcUpdateStatus,
+  bulkUpdateStatus as svcBulkUpdateStatus,
   updateBooking as svcUpdateBooking,
   updateClientByPhone as svcUpdate,
   deleteClientByPhone as svcDelete,
@@ -117,6 +118,12 @@ export function useBookings(enabled = true) {
     setBookings(prev => prev.map(b => b.id === id ? { ...b, status } : b));
   }, []);
 
+  const bulkUpdateStatus = useCallback(async (ids, status) => {
+    await svcBulkUpdateStatus(ids, status);
+    const set = new Set(ids);
+    setBookings(prev => prev.map(b => set.has(b.id) ? { ...b, status } : b));
+  }, []);
+
   const updateBooking = useCallback(async (id, patch) => {
     await svcUpdateBooking(id, patch);
     setBookings(prev => prev.map(b => b.id === id ? { ...b, ...patch } : b));
@@ -186,6 +193,7 @@ export function useBookings(enabled = true) {
     loading,
     cancelBooking,
     updateBookingStatus,
+    bulkUpdateStatus,
     updateBooking,
     updateClient,
     deleteClient,
