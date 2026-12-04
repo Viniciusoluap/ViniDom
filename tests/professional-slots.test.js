@@ -47,3 +47,21 @@ test('Vicky: ver_horarios por profissional e agendar com "tanto faz" escolhe que
   const viniList = await executeTool('ver_horarios', { data: DAY, servicos: [CORTE.id], profissional: 'Vinicius' }, ctx);
   assert.doesNotMatch(viniList, /10:00/);
 });
+
+test('A2: hoje, horários que já passaram não aparecem', () => {
+  const base = { date, totalDuration: CORTE.duration, services: [CORTE], bookedSlots: [] };
+  const all = getProfessionalSlots(base);
+  const later = getProfessionalSlots({ ...base, notBefore: 14 * 60 });
+  assert.ok(all.includes(600));
+  assert.ok(!later.includes(600) && !later.includes(14 * 60));
+  assert.ok(later.every((slot) => slot > 14 * 60));
+});
+
+test('A2: servidor recusa horário que já passou no agendamento público', async () => {
+  const { createBookingRecord } = await import('../api/bookings.js');
+  const today = localNow().dateKey;
+  const body = { services: [CORTE], dateKey: addDaysToKey(today, -1), date: 'x', timeSlot: 600, totalDuration: 30, operationalDuration: 30, totalPrice: 80, client: { name: 'Teste', phone: '(99) 99999-0000' } };
+  const out = await createBookingRecord(body);
+  assert.equal(out.status, 400);
+  assert.match(out.payload.error, /já passou/);
+});

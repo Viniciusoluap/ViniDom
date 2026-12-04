@@ -2,7 +2,8 @@ import { parseTimeToMinutes, getBusinessHoursForDate } from './dateFormatter.js'
 import { BOOKING_BUFFER, SLOT_INTERVAL } from './constants.js';
 import { getOperationalDuration } from './bookingDuration.js';
 
-export function getAvailableSlots({ date, totalDuration, services = [], bookedSlots = [] }) {
+// notBefore: minutos do dia; horários que começam até aí ficam de fora (ex.: hoje, o que já passou).
+export function getAvailableSlots({ date, totalDuration, services = [], bookedSlots = [], notBefore = -1 }) {
   const operationalDuration = services.length
     ? services.reduce((sum, service) => sum + getOperationalDuration(service), 0)
     : totalDuration;
@@ -19,6 +20,7 @@ export function getAvailableSlots({ date, totalDuration, services = [], bookedSl
   const slots = [];
 
   for (let timeSlot = open; timeSlot + operationalDuration <= close; timeSlot += SLOT_INTERVAL) {
+    if (timeSlot <= notBefore) continue;
     if (lunchStart !== null && timeSlot < lunchEnd && timeSlot + operationalDuration > lunchStart) continue;
 
     // Exige BOOKING_BUFFER minutos livres antes e depois de cada atendimento já marcado.
