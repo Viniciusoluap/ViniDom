@@ -106,17 +106,18 @@ export default async function handler(req, res) {
     return sendJson(res, 200, { reply: AUDIO_REPLY });
   }
 
+  // M10: grava a mensagem do cliente antes de chamar a IA (se a IA demorar ou falhar, a mensagem não se perde).
+  const userMessageId = await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'user', content: text });
+
   let reply;
   try {
     const anthropic = new Anthropic({ apiKey: settings.apiKey, timeout: 45_000, maxRetries: 1 });
-    reply = await runAgent({ anthropic, supabase, chatJid, phoneDigits, pushName: contactName, text: agentInput, settings });
+    reply = await runAgent({ anthropic, supabase, chatJid, phoneDigits, pushName: contactName, text: agentInput, settings, historyBeforeId: userMessageId });
   } catch (error) {
     console.error('[agent] Falha no atendimento:', error?.status || '', error?.message);
-    await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'user', content: text });
     return sendJson(res, 200, { reply: null, error: 'agent_failed' });
   }
 
-  await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'user', content: text });
   if (reply) await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'assistant', content: reply });
   return sendJson(res, 200, { reply });
 }

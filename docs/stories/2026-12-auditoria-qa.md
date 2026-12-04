@@ -37,11 +37,11 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
 - [ ] **M6. Agenda desenha com a duração comercial** (Botox 1h30 em vez de 2h operacionais) e esconde reservas fora de 9–19h.
 - [ ] **M7. Exclusão/edição por telefone usa sufixo** (`%8462-6896`): pode atingir outro cliente com mesmo final ou deixar reservas sem telefone mascarado. (`bookingService.js`)
 - [ ] **M8. Funcionário pode excluir cliente e todo o histórico de atendimentos** (some receita passada). *Correção:* só admin; anonimizar em vez de apagar.
-- [ ] **M9. Link .ics da agenda traz o WhatsApp dos clientes** e qualquer funcionário copia. *Correção:* só admin, texto correto, sem telefone (ou opcional).
-- [ ] **M10. Vicky: mensagem do cliente só é gravada depois da resposta da IA** (se passar de 60 s, perde). *Correção:* gravar antes de chamar a IA (já é assim no webhook da YCloud; conferir caminho atual).
+- [x] **M9. Link .ics da agenda traz o WhatsApp dos clientes** e qualquer funcionário copia. *Correção:* só admin, texto correto, sem telefone (ou opcional).
+- [x] **M10. Vicky: mensagem do cliente só é gravada depois da resposta da IA** (se passar de 60 s, perde). *Correção:* gravar antes de chamar a IA (já é assim no webhook da YCloud; conferir caminho atual).
 - [ ] **M11. Funcionário vê o preço de cada reserva** no Dashboard/Agenda e pode alterar `total_price` pela API (regra: não ver valores de clientes).
 - [ ] **M12. Erros de sincronização com o Google** podem deixar tela e banco diferentes (`updateBookingStatus` lança erro depois de gravar; `onUpdateStatus` sem catch).
-- [ ] **M13. Configurações de integração** (YCloud, link .ics) podem ser trocadas/apagadas por funcionário. *Correção:* `requireAdmin`.
+- [x] **M13. Configurações de integração** (YCloud, link .ics) podem ser trocadas/apagadas por funcionário. *Correção:* `requireAdmin`.
 
 ## ⚪ Prioridade baixa
 
