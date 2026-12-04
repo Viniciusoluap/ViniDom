@@ -209,12 +209,13 @@ export default function Admin() {
           onEdit={editBookingServices}
           onCancel={cancelBooking}
           onBookingCreated={reloadBookings}
+          showPrice={isAdmin}
         />
       )}
       {activeTab === 'espera' && <WaitlistPanel staff={staff} />}
       {activeTab === 'clientes' && renderBookingsTab(
         'Carregando clientes...',
-        <ClientsList bookings={bookings} staff={staff} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone showSpent={isAdmin} />
+        <ClientsList bookings={bookings} staff={staff} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone showSpent={isAdmin} canDelete={isAdmin} />
       )}
       {activeTab === 'funcionarios' && renderBookingsTab(
         'Carregando funcionários...',

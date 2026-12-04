@@ -190,9 +190,8 @@ export function useBookings(enabled = true) {
 
   const deleteClient = useCallback(async (phone) => {
     await svcDelete(phone);
-    const digits = phone.replace(/\D/g, '');
-    setBookings(prev => prev.filter(b => (b.client?.phone || '').replace(/\D/g, '') !== digits));
-  }, []);
+    await reload();
+  }, [reload]);
 
   return {
     bookings,

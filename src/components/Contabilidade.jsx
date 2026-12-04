@@ -6,6 +6,7 @@ import { exportPdfReport } from '../utils/pdfReport';
 import PendingCheckout from './PendingCheckout';
 import { apiFetch } from '../utils/apiFetch';
 import { parseMoney } from '../utils/money';
+import { inMonth, isRealized } from '../utils/revenue';
 
 // Limites e alíquotas vigentes (MEI 2025)
 const MEI_LIMITE_ANUAL   = 81000;   // R$ 81.000/ano
@@ -50,19 +51,13 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
   const [exporting, setExporting] = useState(false);
 
   // Receita por mês (apenas agendamentos atendidos)
-  const attended = useMemo(() =>
-    bookings.filter(b => b.status === 'attended'),
-    [bookings]
-  );
+  const attended = useMemo(() => bookings.filter(isRealized), [bookings]); // M1: mesma regra das outras telas
 
   // Receita mensal — ano corrente
   const monthlyRevenue = useMemo(() => {
     return Array.from({ length: 12 }, (_, m) => {
       const rev = attended
-        .filter(b => {
-          const d = new Date(b.date);
-          return d.getFullYear() === currentYear && d.getMonth() === m;
-        })
+        .filter(b => inMonth(b, currentYear, m))
         .reduce((s, b) => s + (b.totalPrice || 0), 0);
       return { month: m, label: MONTH_NAMES_PT[m], revenue: rev };
     });

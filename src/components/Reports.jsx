@@ -4,7 +4,7 @@ import { formatPrice } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
 import { exportPdfReport } from '../utils/pdfReport';
 
-const isBlock = (b) => (b.services || []).some((s) => s?.category === 'Bloqueio');
+import { inMonth, inYear, isBlock, isForecast, isRealized, isScheduled, isVisit, sumPrice } from '../utils/revenue';
 // Cliente lançado só com o nome (sem WhatsApp) também conta: a chave cai para o nome.
 const clientKey = (b) => {
   const phone = (b.client?.phone || '').replace(/\D/g, '');
@@ -23,15 +23,10 @@ export default function Reports({ bookings }) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const real = useMemo(() => bookings.filter(b => !isBlock(b)), [bookings]);
-  const active = useMemo(() => real.filter(b => b.status !== 'cancelled'), [real]);
+  const active = useMemo(() => real.filter(isScheduled), [real]);
 
   const filteredActive = useMemo(() =>
-    active.filter(b => {
-      const d = new Date(b.date);
-      if (d.getFullYear() !== filterYear) return false;
-      if (filterMonth === -1) return true;
-      return d.getMonth() === filterMonth;
-    }),
+    active.filter(b => (filterMonth === -1 ? inYear(b, filterYear) : inMonth(b, filterYear, filterMonth))),
     [active, filterYear, filterMonth]
   );
 
@@ -48,9 +43,9 @@ export default function Reports({ bookings }) {
           name:       b.client.name      || '',
           phone:      b.client.phone     || '',
           birthdate:  b.client?.birthdate || '',
-          visits:     b.status !== 'cancelled' ? 1 : 0,
-          totalSpent: b.status !== 'cancelled' ? (b.totalPrice || 0) : 0,
-          lastVisit:  b.status !== 'cancelled' ? bDate : null,
+          visits:     isVisit(b) ? 1 : 0,
+          totalSpent: isVisit(b) ? (b.totalPrice || 0) : 0,
+          lastVisit:  isVisit(b) ? bDate : null,
           lastDate:   bDate,
         });
       } else {
@@ -59,7 +54,7 @@ export default function Reports({ bookings }) {
           existing.birthdate = b.client?.birthdate || existing.birthdate;
           existing.lastDate  = bDate;
         }
-        if (b.status !== 'cancelled') {
+        if (isVisit(b)) {
           existing.visits     += 1;
           existing.totalSpent += b.totalPrice || 0;
           if (!existing.lastVisit || bDate > existing.lastVisit) {
@@ -74,8 +69,11 @@ export default function Reports({ bookings }) {
   const clients = useMemo(() => Array.from(clientMap.values()), [clientMap]);
 
   // General summary (filtered by selected month/year)
-  const totalRevenue  = useMemo(() => filteredActive.reduce((s, b) => s + (b.totalPrice || 0), 0), [filteredActive]);
-  const ticketMedio   = filteredActive.length ? totalRevenue / filteredActive.length : 0;
+  // M1: receita realizada = Atendido; prevista = confirmados ainda sem baixa.
+  const realizedList  = useMemo(() => filteredActive.filter(isRealized), [filteredActive]);
+  const totalRevenue  = useMemo(() => sumPrice(realizedList), [realizedList]);
+  const forecastRevenue = useMemo(() => sumPrice(filteredActive.filter(isForecast)), [filteredActive]);
+  const ticketMedio   = realizedList.length ? totalRevenue / realizedList.length : 0;
   const uniqueClients = useMemo(() => {
     const phones = new Set(filteredActive.map(clientKey).filter(Boolean));
     return phones.size;
@@ -89,14 +87,11 @@ export default function Reports({ bookings }) {
       const d     = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const year  = d.getFullYear();
       const month = d.getMonth();
-      const monthBookings = active.filter(b => {
-        const bd = new Date(b.date);
-        return bd.getFullYear() === year && bd.getMonth() === month;
-      });
+      const monthBookings = active.filter(b => inMonth(b, year, month));
       rows.push({
         label:    `${MONTH_NAMES_PT[month]} ${year}`,
         count:    monthBookings.length,
-        revenue:  monthBookings.reduce((s, b) => s + (b.totalPrice || 0), 0),
+        revenue:  sumPrice(monthBookings.filter(isRealized)),
       });
     }
     return rows;
@@ -206,8 +201,8 @@ export default function Reports({ bookings }) {
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Total de Agendamentos" value={filteredActive.length} sub={periodLabel.toLowerCase()} />
-          <StatCard label="Receita Total"         value={formatPrice(totalRevenue)} sub={periodLabel.toLowerCase()} accent />
-          <StatCard label="Ticket Médio"          value={formatPrice(ticketMedio)} sub="por agendamento" />
+          <StatCard label="Receita Realizada"     value={formatPrice(totalRevenue)} sub={`+ ${formatPrice(forecastRevenue)} previsto`} accent />
+          <StatCard label="Ticket Médio"          value={formatPrice(ticketMedio)} sub="por atendimento" />
           <StatCard label="Clientes Únicos"       value={uniqueClients} sub={periodLabel.toLowerCase()} />
         </div>
       </section>
