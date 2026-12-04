@@ -234,6 +234,31 @@ async function ownBooking(supabase, ctx, bookingId) {
   return data;
 }
 
+// Conferência final, feita pelo sistema (não pela IA): "hoje"/"amanhã" ligados a um horário do cliente
+// precisam bater com a agenda real. Se a IA errar, a palavra é corrigida antes de a mensagem sair.
+const RELATIVE_AT = /\b(hoje|amanh[ãa])(\s*,?\s*(?:(?:segunda|terça|terca|quarta|quinta|sexta)(?:-feira)?|sábado|sabado|domingo))?(\s*,?\s*\(?\d{2}\/\d{2}\)?)?(\s*,?\s*(?:às|as|as\s)\s*)(\d{1,2})[:h](\d{2})/giu;
+
+export function fixRelativeDates(text, bookings = [], now = Date.now()) {
+  const today = localNow(now).dateKey;
+  const tomorrow = addDaysToKey(today, 1);
+  return String(text || '').replace(RELATIVE_AT, (match, word, weekday, date, glue, hh, mm) => {
+    const slot = Number(hh) * 60 + Number(mm);
+    const matches = (bookings || []).filter((b) => b.time_slot === slot && b.date_key >= today);
+    if (matches.length !== 1) return match; // sem agendamento nesse horário (ou ambíguo): não mexe
+    const key = matches[0].date_key;
+    const said = word.toLowerCase().startsWith('hoje') ? today : tomorrow;
+    if (said === key) return match;
+    const capital = word[0] === word[0].toUpperCase();
+    const right = key === today ? 'hoje' : key === tomorrow ? 'amanhã' : null;
+    const label = right
+      ? `${right}, ${weekdayName(key).toLowerCase()} ${formatKeyShort(key)}`
+      : `${weekdayName(key).toLowerCase()} ${formatKeyShort(key)}`;
+    console.warn('[agent] Data corrigida antes do envio:', match, '→', key);
+    const fixed = `${label}${glue}${hh}:${mm}`;
+    return capital ? fixed[0].toUpperCase() + fixed.slice(1) : fixed;
+  });
+}
+
 // "HOJE, " / "AMANHÃ, " para o contexto: a Vicky não precisa calcular a partir de mensagens antigas.
 export function relativeDay(dateKey, todayKey) {
   if (dateKey === todayKey) return 'HOJE, ';
@@ -476,7 +501,7 @@ export async function buildContext(supabase, { phoneDigits, pushName, now = Date
   ];
   const waitlist = await waitlistContext(supabase, phoneDigits, now).catch(() => []);
   if (waitlist.length) lines.push(`Lista de espera:\n${waitlist.join('\n')}`);
-  return { text: lines.join('\n'), clientName };
+  return { text: lines.join('\n'), clientName, upcoming };
 }
 
 // beforeId: ignora mensagens a partir desse id (as que já estão sendo respondidas nesta rodada).
@@ -560,7 +585,8 @@ export async function runAgent({ anthropic, supabase, chatJid, phoneDigits, push
 
     const toolUses = response.content.filter((block) => block.type === 'tool_use');
     if (response.stop_reason !== 'tool_use' || toolUses.length === 0) {
-      return toWhatsAppFormat(textOf(response.content)) || null;
+      const reply = toWhatsAppFormat(textOf(response.content));
+      return reply ? fixRelativeDates(reply, context.upcoming, now) : null;
     }
 
     const results = [];
