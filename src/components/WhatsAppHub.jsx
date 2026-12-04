@@ -300,6 +300,7 @@ export default function WhatsAppHub({ bookings }) {
           <div className="border border-brand-100 bg-warm-50 p-3 space-y-3">
             <div>
               <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest mb-1.5">A Vicky responde os clientes por</p>
+              <p className="text-[11px] text-brand-400 mb-1.5">Use o WhatsApp Web. A API Oficial fica em espera até a Meta liberar a conta.</p>
               <div className="flex flex-wrap gap-2">
                 {[['web', 'WhatsApp Web'], ['official', 'API Oficial (YCloud)']].map(([value, label]) => (
                   <button key={value} type="button" disabled={agentSaving || agent.channel === value || (value === 'official' && !ycloud.ready)}

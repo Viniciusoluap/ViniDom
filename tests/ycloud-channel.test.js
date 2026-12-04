@@ -167,3 +167,16 @@ test('webhook: mensagem do cliente é registrada e cadastrada; resposta do app p
   const { Readable } = await import('node:stream');
   assert.equal((await readRawBody(Readable.from([Buffer.from('{"a":'), Buffer.from('1}')]))).toString(), '{"a":1}');
 });
+
+test('YCloud em espera: ignora mensagens e ecos, só lê status de entrega', async () => {
+  const { dispatchEvent } = await import('../api/ycloud-webhook.js');
+  const calls = [];
+  const db = { from: (t) => { calls.push(t); return { upsert: async () => ({}), insert: async () => ({}), update: () => ({ in: async () => ({}) }), select: () => ({}) }; } };
+  const config = { apiKey: 'chave', phoneNumber: '+5599984626896' };
+  const inbound = await dispatchEvent(db, config, { id: 'e1', type: 'whatsapp.inbound_message.received', whatsappInboundMessage: { from: '+5599981392210', type: 'text', text: { body: 'oi' } } }, { standby: true });
+  assert.equal(inbound, null);
+  await dispatchEvent(db, config, { id: 'e2', type: 'whatsapp.smb.message.echoes', whatsappMessage: { to: '+5599981392210', type: 'text', text: { body: 'oi' } } }, { standby: true });
+  assert.deepEqual(calls, []);
+  await dispatchEvent(db, config, { id: 'e3', type: 'whatsapp.message.updated', whatsappMessage: { id: 'm1', wamid: 'wamid.X', status: 'failed', errorCode: '130497' } }, { standby: true });
+  assert.deepEqual(calls, ['agent_messages']);
+});

@@ -77,7 +77,9 @@ export default function YcloudPanel({ ycloud, agentChannel, authFetch, onChanged
         <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 ${ycloud.ready ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
           {!ycloud.configured ? 'Não configurado' : ycloud.ready ? `Número ${ycloud.phoneNumber}` : 'Falta conectar o número'}
         </span>
-        {official && <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-900 text-white">Vicky atendendo por aqui</span>}
+        {official
+          ? <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-900 text-white">Vicky atendendo por aqui</span>
+          : <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-100 text-amber-700">Em espera · só disparo em massa</span>}
       </div>
 
       <div className="bg-white border border-brand-100 p-5 space-y-6">
@@ -140,7 +142,7 @@ export default function YcloudPanel({ ycloud, agentChannel, authFetch, onChanged
           <div>
             <p className="text-sm font-semibold text-brand-900 mb-1">3. Número conectado</p>
             <p className="text-xs text-brand-400 mb-2">
-              Esta conexão é usada só para o disparo em massa, com modelos aprovados pela Meta (aba Templates). A Vicky atende pelo WhatsApp Web.
+              Em espera: as conexões ficam guardadas e esta conexão é usada só para o disparo em massa, com modelos aprovados pela Meta (aba Templates). A Vicky atende pelo WhatsApp Web; mensagens que chegam pela YCloud são ignoradas para não duplicar conversas.
             </p>
             <div className="flex flex-wrap gap-2 mb-3">
               <button type="button" onClick={() => call('status', { channel: 'ycloud', action: 'status' })} disabled={busy !== ''} className="btn-secondary text-xs py-2 px-4 flex items-center gap-1.5 disabled:opacity-40">

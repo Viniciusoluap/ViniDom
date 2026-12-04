@@ -185,11 +185,15 @@ async function handleAppEcho(supabase, config, message) {
 }
 
 // Trata um evento já autenticado. Devolve a função que responde ao cliente (roda depois do retorno à YCloud) ou null.
-export async function dispatchEvent(supabase, config, event) {
+export async function dispatchEvent(supabase, config, event, { standby = false } = {}) {
   if (!isYcloudReady(config)) {
     console.error('[ycloud] Evento recebido sem número configurado.');
     return null;
   }
+  // YCloud em espera: a Vicky atende pelo WhatsApp Web. Mensagens e ecos que chegam por aqui
+  // são ignorados (o WhatsApp Web já registra), para não duplicar conversas nem respostas.
+  // Só o status de entrega continua sendo lido (disparo em massa).
+  if (standby && event.type !== 'whatsapp.message.updated') return null;
   if (event.type === 'whatsapp.inbound_message.received' && event.whatsappInboundMessage) {
     return handleInbound(supabase, config, event.whatsappInboundMessage);
   }
@@ -246,7 +250,8 @@ export default async function handler(req, res) {
 
   let later;
   try {
-    later = await dispatchEvent(supabase, config, event);
+    const settings = await getAgentSettings(supabase);
+    later = await dispatchEvent(supabase, config, event, { standby: settings.channel !== 'official' });
   } catch (error) {
     console.error('[ycloud] Falha ao tratar evento:', event.type, error.message);
     await supabase.from('webhook_events').delete().eq('id', event.id.slice(0, 120));
