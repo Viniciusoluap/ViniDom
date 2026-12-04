@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 
 // ownerPhone: número pessoal do Vinicius, que recebe os avisos quando um cliente pede atendimento humano.
 // O número conectado ao WhatsApp Web é o da Vicky, por isso o aviso não pode ir para ele.
-export const AGENT_DEFAULTS = { enabled: true, followups: true, ownerPhone: '99981162478', address: '', mapsUrl: '' };
+// channel: 'web' (WhatsApp Web pelo Railway) ou 'official' (API Oficial pela YCloud).
+// remindersChannel: por onde saem os lembretes automáticos ('web' ou 'official'); vazio = mesmo canal da Vicky.
+export const AGENT_DEFAULTS = { enabled: true, followups: true, ownerPhone: '99981162478', address: '', mapsUrl: '', channel: 'web', remindersChannel: '' };
 
 export async function readSetting(supabase, key) {
   const { data } = await supabase.from('integration_settings').select('value').eq('key', key).maybeSingle();
@@ -17,8 +19,15 @@ export async function getAgentSettings(supabase) {
     ownerPhone: stored.ownerPhone || AGENT_DEFAULTS.ownerPhone,
     address: stored.address || AGENT_DEFAULTS.address,
     mapsUrl: stored.mapsUrl || AGENT_DEFAULTS.mapsUrl,
+    channel: stored.channel === 'official' ? 'official' : 'web',
+    remindersChannel: ['web', 'official'].includes(stored.remindersChannel) ? stored.remindersChannel : '',
     apiKey: process.env.ANTHROPIC_API_KEY || stored.apiKey || '',
   };
+}
+
+export async function getWebConfig(supabase) {
+  const config = await readSetting(supabase, 'whatsapp_web');
+  return config?.serviceUrl && config?.serviceSecret ? config : null;
 }
 
 export function secretMatches(provided, expected) {
@@ -27,6 +36,17 @@ export function secretMatches(provided, expected) {
   return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// Envia mensagens pelo serviço do WhatsApp Web (Railway). recipients: [{ phone, message, name }]
+export async function sendViaService(config, recipients) {
+  const response = await fetch(`${config.serviceUrl}/send-bulk`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.serviceSecret}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recipients }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Serviço do WhatsApp respondeu ${response.status}.`);
+  return data.results || [];
+}
 
 export async function logAgentMessage(supabase, { chatJid, phoneDigits, role, content, source, media = null, wamid = null, deliveryError = null }) {
   const text = String(content || '').trim();

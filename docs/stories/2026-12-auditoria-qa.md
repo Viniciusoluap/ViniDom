@@ -4,7 +4,7 @@ Status: **Aprovado para correção (aguardando execução)**
 Origem: varredura somente leitura feita com o agente @qa (Quinn) em 03/12/2026: 3 auditorias de código (agenda/agendamentos, WhatsApp/Vicky, painel/segurança), testes de tela no site real (iPad e celular) e no painel com cópia dos dados reais, e consultas só de leitura no banco.
 Ordem combinada: prioridade alta → média → baixa. Sugestão de início: A4, A1, A2, A3, A5, A6.
 
-Já resolvido fora desta lista (PRs #49–#52): Vicky sem receber mensagens (coexistência com a API Oficial; Vicky passou a responder pela YCloud), salão de terça a sábado, diagnóstico do WhatsApp Web, resposta no número exato (wa_id) e aviso de falha de entrega.
+Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coexistência com a API Oficial; Vicky passou a responder pela YCloud), salão de terça a sábado, diagnóstico do WhatsApp Web, resposta no número exato (wa_id), aviso de falha de entrega e botão "Testar entrega". A API Oficial está barrada pela Meta (erro 130497, conta restrita para o Brasil): a Vicky voltou ao WhatsApp Web até a liberação.
 
 ---
 

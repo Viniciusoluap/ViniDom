@@ -20,7 +20,7 @@ export default async function handler(req, res) {
   const supabase = getAdminClient();
   if (!supabase) return sendJson(res, 503, { error: 'Servidor não configurado.' });
   const settings = await getAgentSettings(supabase);
-  const channel = await getChannel(supabase);
+  const channel = await getChannel(supabase, settings, { purpose: 'reminders' });
   if (!settings.followups || !channelReady(channel)) return sendJson(res, 200, { skipped: true });
 
   const today = localNow().dateKey;
