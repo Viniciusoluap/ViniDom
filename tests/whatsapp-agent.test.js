@@ -197,3 +197,8 @@ test('confirmação 1 hora antes do horário, sem repetir e sem avisar quem acab
   assert.equal(plan[0].message, 'Oi, Pedro! Hoje às 12:45, Barba. Te esperamos!');
   assert.equal(planFollowups({ bookings, sentRefs: new Set(['lembrete_1h:h1']), now: NOW }).length, 0);
 });
+
+test('Vicky pergunta horário e profissional no formato pedido pelo salão', async () => {
+  const { SYSTEM_PROMPT } = await import('../api/_agent.js');
+  assert.match(SYSTEM_PROMPT, /Oi, qual sua preferência de horário\?\\nSeria com Vinicius ou com Cassiano\?/);
+});
