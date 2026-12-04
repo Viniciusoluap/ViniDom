@@ -1,6 +1,6 @@
 import { BUSINESS_INFO } from '../src/utils/constants.js';
 import {
-  addDaysToKey, firstName, formatKeyShort, localNow, minutesToHHMM, normalizePhoneDigits,
+  addDaysToKey, firstName, formatKeyShort, localNow, minutesToHHMM, normalizePhoneDigits, weekdayName,
 } from '../src/server/agentUtils.js';
 
 export const MAX_PER_RUN = 15;
@@ -22,7 +22,7 @@ function servicesLabel(services) {
 const hi = (name) => (name ? `Oi, ${name}!` : 'Oi!');
 
 export const MESSAGES = {
-  confirmacao: (name, row) => `${hi(name)} Amanhã (${formatKeyShort(row.date_key)}) às ${minutesToHHMM(row.time_slot)}, ${servicesLabel(row.services)}. Confirma? SIM ou NÃO`,
+  confirmacao: (name, row) => `${hi(name)} Amanhã, ${weekdayName(row.date_key).toLowerCase()} (${formatKeyShort(row.date_key)}), às ${minutesToHHMM(row.time_slot)}, ${servicesLabel(row.services)}. Confirma? SIM ou NÃO`,
   lembrete_1h: (name, row) => `${hi(name)} Hoje às ${minutesToHHMM(row.time_slot)}, ${servicesLabel(row.services)}. Te esperamos!`,
   aniversario: (name) => `Feliz aniversário${name ? `, ${name}` : ''}! 🎉 Abraço do Vinicius.`,
   pos_atendimento: (name) => `${hi(name)} Obrigado pela visita!`,

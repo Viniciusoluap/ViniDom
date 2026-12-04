@@ -97,7 +97,7 @@ test('acompanhamentos: confirmação na véspera, aniversário, pós-atendimento
   const plan = planFollowups({ bookings, clients, now: NOW });
   const kinds = Object.fromEntries(plan.map((item) => [item.kind, item]));
   assert.deepEqual(plan.map((item) => item.kind), ['confirmacao', 'aniversario', 'pos_atendimento', 'retorno']);
-  assert.equal(kinds.confirmacao.message, `Oi, João! Amanhã (${tomorrow.slice(8, 10)}/${tomorrow.slice(5, 7)}) às 15:00, Corte Masculino. Confirma? SIM ou NÃO`);
+  assert.match(kinds.confirmacao.message, new RegExp(`^Oi, João! Amanhã, \\p{L}+ \\(${tomorrow.slice(8, 10)}/${tomorrow.slice(5, 7)}\\), às 15:00, Corte Masculino\\. Confirma\\? SIM ou NÃO$`, 'u'));
   assert.match(kinds.aniversario.message, /Feliz aniversário, Ana!/);
   assert.match(kinds.retorno.message, /25 dias/);
   assert.ok(!plan.some((item) => item.phoneDigits === '99986667777'), 'não chama cliente sumido há 90 dias');
@@ -221,4 +221,21 @@ test('B3: quem faltou não recebe pós-atendimento nem retorno', () => {
     clients: [], now: NOW,
   });
   assert.equal(plan.filter((item) => ['pos_atendimento', 'retorno'].includes(item.kind)).length, 0);
+});
+
+test('histórico: mensagem de ontem vem marcada com a data e o agendamento de hoje vem como HOJE', async () => {
+  const { loadHistory, relativeDay, toWhatsAppFormat } = await import('../api/_agent.js');
+  const yesterdayAt = new Date(NOW - 86400_000).toISOString();
+  const todayAt = new Date(NOW - 60_000).toISOString();
+  const supabase = fakeSupabase({ agent_messages: [
+    { role: 'user', content: 'A msg que enviou ontem não apareceu', created_at: todayAt },
+    { role: 'assistant', content: 'Oi, Marcelo! Amanhã (20/11) às 16:50. Confirma?', created_at: yesterdayAt },
+  ] });
+  const history = await loadHistory(supabase, { phoneDigits: '99981112323', now: NOW });
+  const old = history.find((m) => m.role === 'assistant');
+  assert.match(old.content, /^\[enviada em .+ — mensagem antiga\] Oi, Marcelo! Amanhã/);
+  assert.doesNotMatch(history.find((m) => m.content.includes('msg que enviou')).content, /^\[/);
+  assert.equal(relativeDay(TODAY, TODAY), 'HOJE, ');
+  assert.equal(relativeDay(addDaysToKey(TODAY, 1), TODAY), 'AMANHÃ, ');
+  assert.equal(toWhatsAppFormat('[enviada em quinta 03/12 17:45 — mensagem antiga] Oi!'), 'Oi!');
 });
