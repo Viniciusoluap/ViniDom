@@ -200,5 +200,5 @@ test('confirmação 1 hora antes do horário, sem repetir e sem avisar quem acab
 
 test('Vicky pergunta horário e profissional no formato pedido pelo salão', async () => {
   const { SYSTEM_PROMPT } = await import('../api/_agent.js');
-  assert.match(SYSTEM_PROMPT, /Oi, qual sua preferência de horário\?\\nSeria com Vinicius ou com Cassiano\?/);
+  assert.match(SYSTEM_PROMPT, /Oi, qual sua preferência de horário\?\nSeria com Vinicius ou com Cassiano\?/);
 });
