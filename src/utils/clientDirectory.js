@@ -4,19 +4,20 @@ const phoneDigits = (phone) => String(phone || '').replace(/\D/g, '');
 // O cadastro manda no nome, e-mail e nascimento; os agendamentos dão visitas, gasto e última visita.
 export const nameKey = (name) => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-const isBlock = (b) => (b.services || []).some((service) => service?.category === 'Bloqueio');
+import { isBlock, isVisit, todayKey } from './revenue.js';
 
 // includeWithoutPhone: também lista quem só tem nome (agendamento lançado sem WhatsApp), agrupado pelo nome,
 // para o telefone ser preenchido depois. Bloqueios de horário (almoço etc.) nunca viram cliente.
 export function mergeClients(bookings = [], registered = [], { includeWithoutPhone = false } = {}) {
   const map = new Map();
+  const today = todayKey();
   bookings.forEach((b) => {
     const digits = phoneDigits(b.client?.phone);
     if (!digits && (!includeWithoutPhone || isBlock(b) || !nameKey(b.client?.name))) return;
     const phone = digits || `nome:${nameKey(b.client.name)}`;
     const existing = map.get(phone);
     const bDate = new Date(b.date);
-    const counts = b.status !== 'cancelled';
+    const counts = isVisit(b, today); // M2: visita = agendado (não faltou) com data até hoje
     if (!existing) {
       map.set(phone, {
         name: b.client.name || '',
@@ -51,5 +52,15 @@ export function mergeClients(bookings = [], registered = [], { includeWithoutPho
     if (existing) Object.assign(existing, data);
     else map.set(digits, { ...data, visits: 0, totalSpent: 0, lastVisit: null });
   });
+  // M2: quem aparece só pelo nome e também tem cadastro com WhatsApp vira um cliente só.
+  for (const [key, entry] of [...map.entries()]) {
+    if (!entry.noPhone) continue;
+    const twin = [...map.values()].find((c) => !c.noPhone && nameKey(c.name) === nameKey(entry.name));
+    if (!twin) continue;
+    twin.visits = (twin.visits || 0) + entry.visits;
+    twin.totalSpent = (twin.totalSpent || 0) + entry.totalSpent;
+    if (entry.lastVisit && (!twin.lastVisit || entry.lastVisit > twin.lastVisit)) twin.lastVisit = entry.lastVisit;
+    map.delete(key);
+  }
   return Array.from(map.values()).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
 }

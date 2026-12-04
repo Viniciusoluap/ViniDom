@@ -40,7 +40,7 @@ function getMonthGrid(date) {
   return cells;
 }
 
-export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, onCancel, onBookingCreated }) {
+export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, onCancel, onBookingCreated, showPrice = true }) {
   const [viewMode, setViewMode]                = useState('day');
   const [selectedDate, setSelectedDate]        = useState(new Date());
   const [staffFilter, setStaffFilter]          = useState('all');
@@ -397,6 +397,7 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
       {liveSelected && (
         <BookingDetailSheet
           booking={liveSelected}
+          showPrice={showPrice}
           onClose={() => setSelectedBooking(null)}
           onUpdateStatus={onUpdateStatus}
           onOpenEdit={onEdit ? () => openEdit(liveSelected) : null}
@@ -696,7 +697,7 @@ function MonthView({ monthGrid, monthBookingsMap, staff, todayKey, onGoToDay }) 
 }
 
 // ── Bottom sheet com detalhes e ações ──
-function BookingDetailSheet({ booking: b, onClose, onUpdateStatus, onOpenEdit, onCancel }) {
+function BookingDetailSheet({ booking: b, showPrice = true, onClose, onUpdateStatus, onOpenEdit, onCancel }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const services = b.services || (b.service ? [b.service] : []);
@@ -756,22 +757,24 @@ function BookingDetailSheet({ booking: b, onClose, onUpdateStatus, onOpenEdit, o
                   <span className="text-xl shrink-0">{s.icon}</span>
                   <span className="font-semibold text-brand-900 text-sm flex-1">{s.name}</span>
                   <span className="text-xs text-brand-400 shrink-0">{s.duration}min</span>
-                  <span className="text-sm font-bold text-brand-900 shrink-0">{formatPrice(s.price)}</span>
+                  {showPrice && <span className="text-sm font-bold text-brand-900 shrink-0">{formatPrice(s.price)}</span>}
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid ${showPrice ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
             <div className="bg-warm-50 border border-brand-50 p-3">
               <p className="text-xs text-brand-400 uppercase tracking-widest">Horário</p>
               <p className="font-bold text-brand-900 text-base mt-1">{hora}</p>
               <p className="text-xs text-brand-400">{b.totalDuration} min</p>
             </div>
-            <div className="bg-warm-50 border border-brand-50 p-3">
-              <p className="text-xs text-brand-400 uppercase tracking-widest">Total</p>
-              <p className="font-bold text-brand-900 text-base mt-1">{formatPrice(b.totalPrice || 0)}</p>
-            </div>
+            {showPrice && (
+              <div className="bg-warm-50 border border-brand-50 p-3">
+                <p className="text-xs text-brand-400 uppercase tracking-widest">Total</p>
+                <p className="font-bold text-brand-900 text-base mt-1">{formatPrice(b.totalPrice || 0)}</p>
+              </div>
+            )}
           </div>
 
           {b.client?.phone && (

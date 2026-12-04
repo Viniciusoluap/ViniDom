@@ -2,6 +2,7 @@ import { Calendar, TrendingUp, Star, Clock } from 'lucide-react';
 import { formatDateLong, formatTime, formatPrice, dateToKey } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
 import PendingCheckout from './PendingCheckout';
+import { inMonth, isForecast, isRealized, isScheduled, sumPrice } from '../utils/revenue';
 
 export default function Dashboard({ bookings, onCancel, onBulkUpdate, showRevenue = true }) {
   const today        = new Date();
@@ -10,36 +11,28 @@ export default function Dashboard({ bookings, onCancel, onBulkUpdate, showRevenu
   const currentMonth = today.getMonth();
   const now          = today.getTime();
 
-  const todayBookings = bookings.filter(b => b.dateKey === todayKey && b.status !== 'cancelled');
+  // M1/M4: mesmas regras de todas as telas — bloqueio (almoço) não é atendimento; falta não conta.
+  const todayBookings = bookings
+    .filter(b => b.dateKey === todayKey && isScheduled(b))
+    .sort((a, b) => a.timeSlot - b.timeSlot);
 
-  const monthBookings = bookings.filter(b => {
-    if (b.status === 'cancelled') return false;
-    const d = new Date(b.date);
-    return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
-  });
+  const monthBookings = bookings.filter(b => isScheduled(b) && inMonth(b, currentYear, currentMonth));
 
+  const startOf = (b) => { const d = new Date(b.date); d.setHours(Math.floor(b.timeSlot / 60), b.timeSlot % 60, 0, 0); return d.getTime(); };
   const upcoming = bookings
-    .filter(b => {
-      if (b.status === 'cancelled') return false;
-      const d = new Date(b.date);
-      d.setHours(Math.floor(b.timeSlot / 60), b.timeSlot % 60, 0, 0);
-      return d.getTime() >= now;
-    })
-    .sort((a, b) => {
-      const da = new Date(a.date); da.setHours(Math.floor(a.timeSlot / 60), a.timeSlot % 60, 0, 0);
-      const db = new Date(b.date); db.setHours(Math.floor(b.timeSlot / 60), b.timeSlot % 60, 0, 0);
-      return da - db;
-    })
+    .filter(b => isScheduled(b) && startOf(b) >= now)
+    .sort((a, b) => startOf(a) - startOf(b))
     .slice(0, 10);
 
   const counts = {};
-  bookings.filter(b => b.status !== 'cancelled').forEach(b => {
+  bookings.filter(isScheduled).forEach(b => {
     const list = b.services || (b.service ? [b.service] : []);
     list.forEach(s => { counts[s.name] = (counts[s.name] || 0) + 1; });
   });
   const entries    = Object.entries(counts);
   const mostBooked = entries.length ? entries.sort((a, b) => b[1] - a[1])[0][0] : null;
-  const totalRevenue = monthBookings.reduce((sum, b) => sum + (b.totalPrice ?? b.service?.price ?? 0), 0);
+  const realized   = sumPrice(bookings.filter(b => isRealized(b) && inMonth(b, currentYear, currentMonth)));
+  const forecast   = sumPrice(bookings.filter(b => isForecast(b) && inMonth(b, currentYear, currentMonth)));
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -47,17 +40,17 @@ export default function Dashboard({ bookings, onCancel, onBulkUpdate, showRevenu
       <div className={`grid grid-cols-2 ${showRevenue ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
         <Stat icon={<Calendar size={20} className="text-brand-600" />}  label="Hoje"          value={todayBookings.length} sub="agendamentos" />
         <Stat icon={<TrendingUp size={20} className="text-gold-500" />} label={`${MONTH_NAMES_PT[currentMonth]} ${currentYear}`} value={monthBookings.length} sub="agendamentos" />
-        {showRevenue && <Stat icon={<span className="text-lg">💰</span>}                label="Receita"       value={formatPrice(totalRevenue)} sub={`${MONTH_NAMES_PT[currentMonth].toLowerCase()} ${currentYear}`} small />}
+        {showRevenue && <Stat icon={<span className="text-lg">💰</span>}                label="Receita realizada" value={formatPrice(realized)} sub={`+ ${formatPrice(forecast)} previsto · ${MONTH_NAMES_PT[currentMonth].toLowerCase()}`} small />}
         <Stat icon={<Star size={20} className="text-gold-400" />}       label="Mais Agendado" value={mostBooked || '—'} sub="serviço" small />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Panel title="Agenda de Hoje" icon={<Calendar size={16} />} empty={!todayBookings.length}>
-          {todayBookings.map(b => <BookingRow key={b.id} booking={b} onCancel={onCancel} showConfirm />)}
+          {todayBookings.map(b => <BookingRow key={b.id} booking={b} onCancel={onCancel} showConfirm showPrice={showRevenue} />)}
         </Panel>
         <Panel title="Próximos Agendamentos" icon={<Clock size={16} />} empty={!upcoming.length}>
           <div className="max-h-80 overflow-y-auto space-y-3">
-            {upcoming.map(b => <BookingRow key={b.id} booking={b} onCancel={onCancel} />)}
+            {upcoming.map(b => <BookingRow key={b.id} booking={b} onCancel={onCancel} showPrice={showRevenue} />)}
           </div>
         </Panel>
       </div>
@@ -95,7 +88,7 @@ function Panel({ title, icon, empty, children }) {
   );
 }
 
-function BookingRow({ booking: b, onCancel, showConfirm }) {
+function BookingRow({ booking: b, onCancel, showConfirm, showPrice = true }) {
   const services = b.services || (b.service ? [b.service] : []);
   const price    = b.totalPrice ?? b.service?.price ?? 0;
 
@@ -123,8 +116,11 @@ function BookingRow({ booking: b, onCancel, showConfirm }) {
               <p className="text-xs text-brand-300">{formatDateLong(new Date(b.date))}</p>
             </div>
             <div className="text-right shrink-0">
-              <span className="font-bold text-brand-900 text-sm">{formatPrice(price)}</span>
-              <button onClick={() => onCancel(b.id)}
+              {showPrice && <span className="font-bold text-brand-900 text-sm">{formatPrice(price)}</span>}
+              <button onClick={async () => {
+                if (!window.confirm(`Cancelar o horário de ${b.client?.name || 'cliente'} às ${formatTime(b.timeSlot)}?`)) return;
+                try { await onCancel(b.id); } catch (err) { window.alert(err?.message || 'Não foi possível cancelar.'); }
+              }}
                 className="block mt-1 text-xs text-red-400 hover:text-red-600 transition-colors">
                 Cancelar
               </button>
@@ -132,7 +128,7 @@ function BookingRow({ booking: b, onCancel, showConfirm }) {
           </div>
         </div>
       </div>
-      {showConfirm && (
+      {showConfirm && (b.client?.phone || '').replace(/\D/g, '').length >= 10 && (
         <a
           href={confirmWaLink()}
           target="_blank"

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Trash2, X, Check, Plus } from 'lucide-react';
 import { formatPrice, formatDate } from '../utils/dateFormatter';
-import { changeClientPhone, editClient, loadClients, phoneDigits, removeClient, saveClient } from '../utils/clientService';
+import { changeClientPhone, editClient, loadClients, phoneDigits, saveClient } from '../utils/clientService';
 import ClientRegistration from './ClientRegistration';
 import FixedScheduleSection from './FixedScheduleSection';
 import { mergeClients } from '../utils/clientDirectory';
@@ -93,10 +93,9 @@ export default function ClientsList({ bookings, staff = [], onUpdate, onDelete, 
 
   const handleDelete = async (c) => {
     if (c.noPhone || !phoneDigits(c.phone)) return; // sem telefone não há como identificar o cliente com segurança
-    if (!window.confirm(`Excluir ${c.name || 'este cliente'} e todos os seus agendamentos? Esta ação não pode ser desfeita.`)) return;
+    if (!window.confirm(`Excluir ${c.name || 'este cliente'}? Os horários futuros serão cancelados e o histórico fica sem os dados pessoais. Esta ação não pode ser desfeita.`)) return;
     try {
       if (onDelete) await onDelete(c.phone);
-      await removeClient(c.phone);
       setRegistered(await loadClients());
     } catch (err) { setLoadError(err.message || 'Não foi possível excluir o cliente.'); }
   };

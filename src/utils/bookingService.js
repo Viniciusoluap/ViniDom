@@ -291,12 +291,11 @@ export async function updateClientByPhone(phone, updates) {
     if (updates.email     !== undefined) patch.client_email     = updates.email;
     if (updates.birthdate !== undefined) patch.client_birthdate = updates.birthdate || null;
     if (Object.keys(patch).length) {
-      // Filtra no banco diretamente — sem buscar todos os registros primeiro
-      const { error } = await supabase
-        .from('bookings')
-        .update(patch)
-        .ilike('client_phone', `%${phoneSuffix(digits)}`);
-      if (error) throw error;
+      const ids = await bookingIdsByPhone(phone);
+      if (ids.length) {
+        const { error } = await supabase.from('bookings').update(patch).in('id', ids);
+        if (error) throw error;
+      }
     }
   }
   saveLocal(loadLocal().map(b => {
@@ -309,6 +308,19 @@ const comparablePhone = (value) => {
   const digits = String(value || '').replace(/\D/g, '');
   return digits.startsWith('55') && (digits.length === 12 || digits.length === 13) ? digits.slice(2) : digits;
 };
+
+// M7: reservas do cliente pelo número completo (com DDD), não só pelo final.
+async function bookingIdsByPhone(phone) {
+  const target = comparablePhone(phone);
+  if (target.length < 10) throw new Error('Cliente sem WhatsApp completo: não é possível identificar os agendamentos.');
+  const found = [];
+  for (const pattern of [`%${phoneSuffix(target)}`, `%${target.slice(-8)}`]) {
+    const { data, error } = await supabase.from('bookings').select('id, client_phone').ilike('client_phone', pattern);
+    if (error) throw error;
+    found.push(...(data || []));
+  }
+  return [...new Set(found.filter(row => comparablePhone(row.client_phone) === target).map(row => row.id))];
+}
 
 // Troca o WhatsApp em todos os agendamentos do cliente. Compara o número completo (com DDD),
 // para não alterar quem tem o mesmo número em outro DDD. Devolve quantos agendamentos mudaram.
@@ -342,18 +354,15 @@ export async function assignPhoneToName(name, phone, updates = {}) {
   if (error) throw error;
 }
 
+// M8: só o admin exclui; o histórico de atendimentos fica (anonimizado) para não sumir receita passada.
 export async function deleteClientByPhone(phone) {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length < 8) throw new Error('Cliente sem WhatsApp: não é possível identificar os agendamentos.');
-  if (supabase) {
-    // Deleta diretamente no banco com filtro — sem buscar todos os registros
-    const { error } = await supabase
-      .from('bookings')
-      .delete()
-      .ilike('client_phone', `%${phoneSuffix(digits)}`);
-    if (error) throw error;
-  }
-  saveLocal(loadLocal().filter(b => (b.client?.phone || '').replace(/\D/g, '') !== digits));
+  const digits = comparablePhone(phone);
+  if (digits.length < 10) throw new Error('Cliente sem WhatsApp completo: não é possível identificar os agendamentos.');
+  const { apiFetch } = await import('./apiFetch');
+  const { ok, data } = await apiFetch('/api/client-admin', { method: 'POST', body: JSON.stringify({ action: 'delete', phone: digits }) });
+  if (!ok) throw new Error(data?.error || 'Não foi possível excluir o cliente.');
+  saveLocal(loadLocal().filter(b => comparablePhone(b.client?.phone) !== digits));
+  return data;
 }
 
 function mapPublicRow(r) {
@@ -373,11 +382,14 @@ function mapPublicRow(r) {
   };
 }
 
+// B8: `date` passa a ser meio-dia local do dateKey (o formato gravado varia entre site, painel e Vicky).
+const localNoon = (key) => (key ? new Date(`${key}T12:00:00`).toISOString() : null);
+
 function mapRow(r) {
   return {
     id:            r.id,
     services:      r.services,
-    date:          r.date,
+    date:          localNoon(r.date_key) || r.date,
     dateKey:       r.date_key,
     timeSlot:      r.time_slot,
     totalDuration: r.total_duration,
