@@ -35,3 +35,15 @@ test('A5: limpeza dos dados de funcionário e despesa', async () => {
   assert.equal(cleanExpense({ desc: 'Aluguel', value: 1500, month: 11, year: 2026 }).description, 'Aluguel');
   assert.equal(cleanExpense({ desc: 'x', value: -1, month: 1, year: 2026 }), null);
 });
+
+test('A7: atendimentos sobrepostos ficam lado a lado na visão Dia', async () => {
+  const { dayLanes } = await import('../src/utils/dayLanes.js');
+  const lanes = dayLanes([
+    { id: 'a', timeSlot: 670, totalDuration: 60 },                       // 11:10–12:10
+    { id: 'b', timeSlot: 720, totalDuration: 30, professional: 'Cassiano' }, // 12:00–12:30
+    { id: 'c', timeSlot: 800, totalDuration: 30 },                       // sozinho
+  ]);
+  assert.deepEqual(lanes.a, { lane: 0, lanes: 2 });
+  assert.deepEqual(lanes.b, { lane: 1, lanes: 2 });
+  assert.deepEqual(lanes.c, { lane: 0, lanes: 1 });
+});

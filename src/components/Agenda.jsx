@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, CheckCircle, XCircle, Pencil, X, Search, Tra
 import InternalBookingForm from './InternalBookingForm';
 import PauseManager from './PauseManager';
 import { DAY_NAMES_PT, MONTH_NAMES_PT, SERVICES } from '../utils/constants';
+import { dayLanes, durationOf } from '../utils/dayLanes';
 import { formatTime, formatPrice } from '../utils/dateFormatter';
 import { dateToKey } from '../utils/dateFormatter';
 import { getCalendarStatus } from '../utils/calendarService';
@@ -474,6 +475,7 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
 
 // ── Day View ──
 function DayView({ dayBookings, isToday, staff, onSelectBooking }) {
+  const lanes = dayLanes(dayBookings);
   return (
     <div className="bg-white border border-brand-100 overflow-hidden">
       <div className="flex" style={{ minWidth: 300 }}>
@@ -509,7 +511,8 @@ function DayView({ dayBookings, isToday, staff, onSelectBooking }) {
             dayBookings.map(b => {
               const startMin = b.timeSlot - HOUR_START * 60;
               const top      = (startMin / 60) * PX_PER_HOUR;
-              const height   = Math.max((b.totalDuration / 60) * PX_PER_HOUR, 40);
+              const height   = Math.max((durationOf(b) / 60) * PX_PER_HOUR, 40);
+              const { lane = 0, lanes: laneCount = 1 } = lanes[b.id] || {};
               const services = b.services || (b.service ? [b.service] : []);
               const member   = staff.find(s => s.name === b.professional);
               const bg       = member?.color ?? '#1a1a2e';
@@ -526,8 +529,12 @@ function DayView({ dayBookings, isToday, staff, onSelectBooking }) {
                 <button
                   key={b.id}
                   onClick={() => onSelectBooking(b)}
-                  className="absolute left-2 right-2 flex flex-col px-2.5 py-2 text-left overflow-hidden hover:brightness-110 active:brightness-125 transition-all"
-                  style={{ top, height, backgroundColor: bg }}
+                  className="absolute flex flex-col px-2.5 py-2 text-left overflow-hidden hover:brightness-110 active:brightness-125 transition-all border border-white/40"
+                  style={{
+                    top, height, backgroundColor: bg,
+                    left: `calc(8px + (100% - 16px) * ${lane / laneCount})`,
+                    width: `calc((100% - 16px) / ${laneCount} - ${laneCount > 1 ? 2 : 0}px)`,
+                  }}
                 >
                   <div className="flex items-start justify-between gap-1 w-full">
                     <p className="text-white font-bold text-xs leading-tight flex-1 min-w-0">
