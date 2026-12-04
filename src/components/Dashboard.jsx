@@ -1,8 +1,9 @@
 import { Calendar, TrendingUp, Star, Clock } from 'lucide-react';
 import { formatDateLong, formatTime, formatPrice, dateToKey } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
+import PendingCheckout from './PendingCheckout';
 
-export default function Dashboard({ bookings, onCancel, showRevenue = true }) {
+export default function Dashboard({ bookings, onCancel, onBulkUpdate, showRevenue = true }) {
   const today        = new Date();
   const todayKey     = dateToKey(today);
   const currentYear  = today.getFullYear();
@@ -42,6 +43,7 @@ export default function Dashboard({ bookings, onCancel, showRevenue = true }) {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <PendingCheckout bookings={bookings} onBulkUpdate={onBulkUpdate} />
       <div className={`grid grid-cols-2 ${showRevenue ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
         <Stat icon={<Calendar size={20} className="text-brand-600" />}  label="Hoje"          value={todayBookings.length} sub="agendamentos" />
         <Stat icon={<TrendingUp size={20} className="text-gold-500" />} label={`${MONTH_NAMES_PT[currentMonth]} ${currentYear}`} value={monthBookings.length} sub="agendamentos" />

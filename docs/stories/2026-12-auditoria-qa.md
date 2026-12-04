@@ -18,7 +18,7 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
   *Correção:* filtrar pelo horário atual (Fortaleza) no site e recusar no servidor.
 - [ ] **A3. "Editar Serviços" na Agenda pode encavalar horários e passar das 19h.** `Agenda.jsx` → `bookingService.updateBooking` grava direto, sem checar conflito. Causa provável da sobreposição real de 04/12 (Anderson 11:10–12:10 × Bruno 12:00).
   *Correção:* editar por endpoint/RPC no servidor com a mesma checagem de `create_team_booking` (ignorando a própria reserva).
-- [ ] **A4. Contabilidade mostra R$ 0.** Só soma `attended` e há 74 atendimentos passados ainda `confirmed`.
+- [x] **A4. Contabilidade mostra R$ 0.** Só soma `attended` e há 74 atendimentos passados ainda `confirmed`.
   *Correção:* lista "pendentes de baixa" com marcação em lote (Atendido/Faltou) + aviso na Contabilidade.
 - [ ] **A5. Funcionários e despesas ficam só no aparelho (localStorage).** `staffService.js` e `Contabilidade.jsx` (`vcvisagismo_expenses`). Cada aparelho mostra uma coisa; "Desativar colaborador" não tira o acesso.
   *Correção:* tabelas `staff` e `expenses` no Supabase (RLS), desativar revoga o acesso (`app_metadata.active`) por endpoint de admin.

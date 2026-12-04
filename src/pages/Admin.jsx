@@ -33,6 +33,7 @@ export default function Admin() {
     reload: reloadBookings,
     cancelBooking,
     updateBookingStatus,
+    bulkUpdateStatus,
     updateBooking,
     updateClient,
     deleteClient,
@@ -197,7 +198,7 @@ export default function Admin() {
       {/* Tab content */}
       {activeTab === 'dashboard' && renderBookingsTab(
         'Carregando...',
-        <Dashboard bookings={bookings} onCancel={cancelBooking} showRevenue={isAdmin} />
+        <Dashboard bookings={bookings} onCancel={cancelBooking} onBulkUpdate={bulkUpdateStatus} showRevenue={isAdmin} />
       )}
       {activeTab === 'agenda' && renderBookingsTab(
         'Carregando agenda...',
@@ -229,7 +230,7 @@ export default function Admin() {
       )}
       {isAdmin && activeTab === 'contabilidade' && renderBookingsTab(
         'Carregando...',
-        <Contabilidade bookings={bookings} />
+        <Contabilidade bookings={bookings} onBulkUpdate={bulkUpdateStatus} />
       )}
       {activeTab === 'avec' && <AvecPanel />}
 

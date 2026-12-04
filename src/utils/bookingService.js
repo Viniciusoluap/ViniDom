@@ -218,6 +218,25 @@ export async function updateBookingStatus(id, status) {
   saveLocal(local.map(b => b.id === id ? { ...b, status } : b));
 }
 
+// Baixa em lote (atendimentos passados): só grava o status, sem mexer no Google Agenda.
+export async function bulkUpdateStatus(ids, status) {
+  if (!['attended', 'no_show'].includes(status)) throw new Error('Status inválido para baixa em lote.');
+  const list = [...new Set(ids)].filter(Boolean);
+  if (supabase) {
+    for (let i = 0; i < list.length; i += 100) {
+      const { error } = await supabase.from('bookings')
+        .update({ status, updated_at: new Date().toISOString() })
+        .in('id', list.slice(i, i + 100));
+      if (error) {
+        console.error('[Supabase] bulkUpdateStatus:', error.message);
+        throw error;
+      }
+    }
+  }
+  const set = new Set(list);
+  saveLocal(loadLocal().map((b) => (set.has(b.id) ? { ...b, status } : b)));
+}
+
 export async function cancelBooking(id) {
   return updateBookingStatus(id, 'cancelled');
 }

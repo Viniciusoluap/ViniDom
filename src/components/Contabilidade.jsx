@@ -3,6 +3,7 @@ import { Plus, Trash2, FileDown } from 'lucide-react';
 import { formatPrice } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
 import { exportPdfReport } from '../utils/pdfReport';
+import PendingCheckout from './PendingCheckout';
 
 // Limites e alíquotas vigentes (MEI 2025)
 const MEI_LIMITE_ANUAL   = 81000;   // R$ 81.000/ano
@@ -17,7 +18,7 @@ function saveExpenses(list) {
   localStorage.setItem(EXPENSE_KEY, JSON.stringify(list));
 }
 
-export default function Contabilidade({ bookings }) {
+export default function Contabilidade({ bookings, onBulkUpdate }) {
   const today        = new Date();
   const currentYear  = today.getFullYear();
   const currentMonth = today.getMonth();
@@ -140,6 +141,7 @@ export default function Contabilidade({ bookings }) {
 
   return (
     <div className="space-y-8 animate-fade-in">
+      <PendingCheckout bookings={bookings} onBulkUpdate={onBulkUpdate} compact />
 
       {/* ── Alerta MEI ── */}
       {meiAlert && (
