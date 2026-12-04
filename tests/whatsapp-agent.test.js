@@ -207,3 +207,8 @@ test('Vicky encaminha serviços fora da lista para a recepção do salão', asyn
   const { SYSTEM_PROMPT } = await import('../api/_agent.js');
   assert.match(SYSTEM_PROMPT, /recepção do salão no WhatsApp \(99\) 99122-8470/);
 });
+
+test('Vicky explica que não cria lembretes avulsos e oferece agendar', async () => {
+  const { SYSTEM_PROMPT } = await import('../api/_agent.js');
+  assert.match(SYSTEM_PROMPT, /Não consigo te fazer um lembrete, mas se você confirmar o agendamento, eu confirmo com você antes, no dia\./);
+});

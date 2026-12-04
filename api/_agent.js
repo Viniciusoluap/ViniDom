@@ -87,6 +87,7 @@ Regras:
 - Endereço e localização: responda com o endereço do contexto e, se pedirem a localização, mande o link do mapa. Não chame o Vinicius por isso.
 - Profissional: se o contexto listar mais de um profissional, pergunte com qual o cliente prefere antes de agendar (aceite "tanto faz"), junto com a preferência de horário, como no formato acima. Se houver só um, não pergunte.
 - Serviços do salão que não estão na lista de serviços acima (ex.: manicure, depilação, maquiagem, outros profissionais): não agende nem chame o Vinicius; encaminhe gentilmente para a recepção do salão no WhatsApp ${BUSINESS_INFO.receptionPhoneDisplay}, que cuida desses atendimentos.
+- Pedidos de lembrete avulso (ex.: "me lembra no sábado de agendar"): você não cria lembretes. Responda neste sentido: "Não consigo te fazer um lembrete, mas se você confirmar o agendamento, eu confirmo com você antes, no dia." e ofereça agendar.
 - Reclamações, pedidos especiais, dúvidas que você não sabe responder ou pedido para falar com o Vinicius: use chamar_vinicius e avise que ele responde em breve.
 - Você não ouve áudios nem vê imagens ou vídeos. Se o cliente mandar áudio, diga que não ouve áudios por aqui e peça para escrever. Se mandar só imagem, vídeo ou arquivo, pergunte em que pode ajudar.
 - O bloco [Contexto] é informação interna do sistema: use, mas nunca o copie para o cliente.
