@@ -96,6 +96,8 @@ export default function WhatsAppConversations({ connected, openTarget = null }) 
 
   const [checked, setChecked] = useState(() => new Set());
   const [deleting, setDeleting] = useState(false);
+  const [resumingAll, setResumingAll] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -236,11 +238,40 @@ export default function WhatsAppConversations({ connected, openTarget = null }) 
     void act({ action: 'send', text: draft.trim() });
   };
 
+  const pausedCount = chats.filter((chat) => chat.paused).length;
+  const resumeAll = async () => {
+    if (resumingAll) return;
+    if (!window.confirm('Devolver todas as conversas para a Vicky? Ela volta a responder automaticamente em todas.')) return;
+    setResumingAll(true); setNotice('');
+    try {
+      const { ok, data } = await apiFetch('/api/whatsapp-conversations', { method: 'POST', body: JSON.stringify({ action: 'resume_all' }) });
+      if (!ok) throw new Error(data.error || 'Não foi possível devolver as conversas.');
+      setChats((prev) => prev.map((chat) => ({ ...chat, paused: false })));
+      setPaused(false);
+      setNotice(data.resumed ? `${data.resumed} conversa${data.resumed > 1 ? 's' : ''} devolvida${data.resumed > 1 ? 's' : ''} para a Vicky.` : 'Todas as conversas já estavam com a Vicky.');
+      setReloadToken((n) => n + 1);
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setResumingAll(false);
+    }
+  };
+
   return (
     <div className="bg-white border border-brand-100 grid grid-cols-1 lg:grid-cols-[320px_1fr] h-[70vh] min-h-[480px]">
       {/* Lista de conversas */}
       <div className={`flex flex-col min-h-0 min-w-0 lg:border-r border-brand-100 ${selectedKey ? 'hidden lg:flex' : 'flex'}`}>
         <div className="p-3 border-b border-brand-50">
+          <button
+            type="button"
+            onClick={resumeAll}
+            disabled={resumingAll}
+            className="w-full mb-2 flex items-center justify-center gap-1.5 px-3 py-2 bg-brand-900 text-white text-xs font-semibold uppercase tracking-widest disabled:opacity-50"
+          >
+            <Bot size={13} /> {resumingAll ? 'Devolvendo...' : 'Devolver tudo pra Vicky'}
+            {pausedCount > 0 && !resumingAll && <span className="ml-1 bg-amber-400 text-brand-900 rounded-full px-1.5 text-[10px]">{pausedCount}</span>}
+          </button>
+          {notice && <p className="text-xs text-brand-500 mb-2">{notice}</p>}
           <div className="relative">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-300 pointer-events-none" />
             <input
