@@ -205,7 +205,8 @@ test('Vicky pergunta horário e profissional no formato pedido pelo salão', asy
 
 test('Vicky encaminha serviços fora da lista para a recepção do salão', async () => {
   const { SYSTEM_PROMPT } = await import('../api/_agent.js');
-  assert.match(SYSTEM_PROMPT, /recepção do salão no WhatsApp \(99\) 99122-8470/);
+  assert.match(SYSTEM_PROMPT, /recepção do salão Dom Concept pelo WhatsApp \(99\) 99122-8470/);
+  assert.match(SYSTEM_PROMPT, /nunca diga que o salão não faz o serviço/);
 });
 
 test('Vicky explica que não cria lembretes avulsos e oferece agendar', async () => {
