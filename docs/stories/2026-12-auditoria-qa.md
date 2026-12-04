@@ -16,7 +16,7 @@ Já resolvido fora desta lista (PRs #49–#55): Vicky sem receber mensagens (coe
   *Correção:* escolher o profissional antes da data (ou "qualquer profissional" pela união dos horários), filtrar disponibilidade e RPC por `professional_name`, mesma regra na Vicky.
 - [x] **A2. Site mostra e aceita horários de hoje que já passaram.** `getAvailableSlots` não tem `notBefore`; RPC só valida 0–1439.
   *Correção:* filtrar pelo horário atual (Fortaleza) no site e recusar no servidor.
-- [ ] **A3. "Editar Serviços" na Agenda pode encavalar horários e passar das 19h.** `Agenda.jsx` → `bookingService.updateBooking` grava direto, sem checar conflito. Causa provável da sobreposição real de 04/12 (Anderson 11:10–12:10 × Bruno 12:00).
+- [x] **A3. "Editar Serviços" na Agenda pode encavalar horários e passar das 19h.** `Agenda.jsx` → `bookingService.updateBooking` grava direto, sem checar conflito. Causa provável da sobreposição real de 04/12 (Anderson 11:10–12:10 × Bruno 12:00).
   *Correção:* editar por endpoint/RPC no servidor com a mesma checagem de `create_team_booking` (ignorando a própria reserva).
 - [x] **A4. Contabilidade mostra R$ 0.** Só soma `attended` e há 74 atendimentos passados ainda `confirmed`.
   *Correção:* lista "pendentes de baixa" com marcação em lote (Atendido/Faltou) + aviso na Contabilidade.

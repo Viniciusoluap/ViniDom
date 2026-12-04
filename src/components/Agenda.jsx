@@ -5,7 +5,6 @@ import PauseManager from './PauseManager';
 import { DAY_NAMES_PT, MONTH_NAMES_PT, SERVICES } from '../utils/constants';
 import { formatTime, formatPrice } from '../utils/dateFormatter';
 import { dateToKey } from '../utils/dateFormatter';
-import { getDurationTotals } from '../utils/bookingDuration';
 import { getCalendarStatus } from '../utils/calendarService';
 
 const HOUR_START  = 9;
@@ -152,12 +151,14 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
     });
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editingBooking || !editServices.length || !onEdit) return;
-    const { commercialDuration: totalDuration, operationalDuration } = getDurationTotals(editServices);
-    const totalPrice = editServices.reduce((s, sv) => s + sv.price, 0);
-    onEdit(editingBooking.id, { services: editServices, totalDuration, operationalDuration, totalPrice });
-    closeEdit();
+    try {
+      await onEdit(editingBooking.id, editServices.map(s => s.id));
+      closeEdit();
+    } catch (err) {
+      window.alert(err?.message || 'Não foi possível salvar os serviços.');
+    }
   };
 
   const goToDay = (date) => {

@@ -45,16 +45,41 @@ function slotsFor({ dateKey, professional, services, day }) {
   });
 }
 
-// GET: horários livres para o agendamento manual. POST: cria o agendamento.
+// PATCH: troca os serviços de uma reserva, conferindo conflito no servidor (A3).
+async function editServices(supabase, input, res) {
+  const services = pickServices(input?.serviceIds);
+  if (!services) return sendJson(res, 400, { error: 'Selecione pelo menos um serviço válido.' });
+  if (!/^[0-9a-f-]{36}$/i.test(String(input?.id || ''))) return sendJson(res, 400, { error: 'Agendamento inválido.' });
+  const { commercialDuration, operationalDuration } = getDurationTotals(services);
+  const payload = {
+    services: services.map(({ id, name, duration, operationalDuration: durationOperational, price }) =>
+      ({ id, name, duration, operationalDuration: durationOperational, price })),
+    totalDuration: commercialDuration,
+    operationalDuration,
+    totalPrice: services.reduce((sum, service) => sum + service.price, 0),
+  };
+  const { error } = await supabase.rpc('update_booking_services', {
+    p_id: input.id, p_services: payload.services, p_total_duration: payload.totalDuration,
+    p_operational_duration: payload.operationalDuration, p_total_price: payload.totalPrice,
+  });
+  if (error) {
+    const status = error.code === '23P01' ? 409 : error.code === 'P0002' ? 404 : 400;
+    return sendJson(res, status, { error: error.message || 'Não foi possível salvar.' });
+  }
+  return sendJson(res, 200, { ok: true, ...payload });
+}
+
+// GET: horários livres para o agendamento manual. POST: cria o agendamento. PATCH: edita os serviços.
 export default async function handler(req, res) {
-  if (!['GET', 'POST'].includes(req.method)) {
-    res.setHeader('Allow', 'GET, POST');
+  if (!['GET', 'POST', 'PATCH'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST, PATCH');
     return sendJson(res, 405, { error: 'Método não permitido.' });
   }
   const auth = await requireTeam(req);
   if (auth.error) return sendJson(res, auth.status, { error: auth.error });
   const supabase = getAdminClient();
   if (!supabase) return sendJson(res, 503, { error: 'Servidor de reservas não configurado.' });
+  if (req.method === 'PATCH') return editServices(supabase, parseBody(req), res);
 
   const input = req.method === 'GET'
     ? { dateKey: String(req.query?.date || ''), professional: String(req.query?.professional || ''),
