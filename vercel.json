@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "api/agent-inbound.js": {
+      "maxDuration": 60
+    },
     "api/agent-cron.js": {
       "maxDuration": 300
     },
