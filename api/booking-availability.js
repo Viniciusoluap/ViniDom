@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     .from('bookings')
     .select('time_slot, total_duration, operational_duration')
     .eq('date_key', dateKey)
-    .neq('status', 'cancelled')
+    .not('status', 'in', '(cancelled,no_show)')
     .order('time_slot', { ascending: true })
     .limit(250);
   if (error) {

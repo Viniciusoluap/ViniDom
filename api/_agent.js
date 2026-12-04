@@ -9,6 +9,7 @@ import { createBookingRecord } from './bookings.js';
 import { deleteCalendarEvent, getCalendarBusySlots, getCalendarConfig, isCalendarConfigured } from './_calendar.js';
 import { AGENT_DEFAULTS, pauseChat } from './_whatsapp.js';
 import { channelReady, getChannel, sendMessages } from './_channel.js';
+import { joinWaitlist, leaveWaitlist, processWaitlistSafely, respondOffer, waitlistContext } from './_waitlist.js';
 
 export const AGENT_MODEL = 'claude-haiku-5-5';
 const MAX_TOOL_ROUNDS = 6;
@@ -88,6 +89,8 @@ Regras:
 - Profissional: se o contexto listar mais de um profissional, pergunte com qual o cliente prefere antes de agendar (aceite "tanto faz"), junto com a preferência de horário, como no formato acima. Se houver só um, não pergunte.
 - Serviços que não estão na lista de serviços acima (ex.: manicure, depilação, maquiagem, outros profissionais) são do salão Dom Concept, mas não do Vinicius: nunca diga que o salão não faz o serviço, não agende e não chame o Vinicius. Responda com gentileza neste sentido: "Para agendar esse serviço, é só falar com a recepção do salão Dom Concept pelo WhatsApp ${BUSINESS_INFO.receptionPhoneDisplay}."
 - Pedidos de lembrete avulso (ex.: "me lembra no sábado de agendar"): você não cria lembretes. Responda neste sentido: "Não consigo te fazer um lembrete, mas se você confirmar o agendamento, eu confirmo com você antes, no dia." e ofereça agendar.
+- Pedido de encaixe ou para ser avisado se abrir um horário (dia sem horário que sirva): diga que vai tentar e que, após a confirmação dos clientes da agenda, se houver desistência, avisaremos; e peça a confirmação para entrar na lista de espera daquele dia e serviço. Exemplo: "Vou tentar! Após a confirmação dos clientes da agenda, se houver desistência, te aviso.\nPosso te colocar na lista de espera de sábado para corte?". Só chame entrar_lista_espera depois que o cliente disser que sim. Se ele pedir para sair da lista, use sair_lista_espera.
+- Se o contexto mostrar uma OFERTA DE ENCAIXE PENDENTE e o cliente responder SIM (ou aceitar), use responder_encaixe com aceita=true; se responder NÃO, use aceita=false. Essa oferta tem prioridade sobre o pedido de confirmação de presença. Se a oferta não estiver mais no contexto, diga que a vaga já foi passada para outra pessoa e que ele continua na lista.
 - Reclamações, pedidos especiais, dúvidas que você não sabe responder ou pedido para falar com o Vinicius: use chamar_vinicius e avise que ele responde em breve.
 - Você não ouve áudios nem vê imagens ou vídeos. Se o cliente mandar áudio, diga que não ouve áudios por aqui e peça para escrever. Se mandar só imagem, vídeo ou arquivo, pergunte em que pode ajudar.
 - O bloco [Contexto] é informação interna do sistema: use, mas nunca o copie para o cliente.
@@ -138,6 +141,30 @@ export const TOOLS = [
     input_schema: strictObject({ nome: { type: 'string', description: 'Nome informado pelo cliente.' } }, ['nome']),
   },
   {
+    name: 'entrar_lista_espera',
+    description: 'Coloca o cliente desta conversa na lista de espera de um dia. Se abrir uma vaga (cancelamento ou falta), ele recebe a oferta pelo WhatsApp. Só use depois que o cliente confirmar que quer entrar na lista.',
+    strict: true,
+    input_schema: strictObject({
+      data: { type: 'string', description: 'Dia no formato AAAA-MM-DD.' },
+      servicos: { type: 'array', items: { type: 'integer', enum: SERVICE_IDS } },
+      nome: { type: 'string', description: 'Nome do cliente, como está no contexto ou como ele informou.' },
+      profissional: { type: 'string', description: 'Profissional preferido, como aparece no contexto. Vazio se tanto faz.' },
+      observacao: { type: 'string', description: 'Preferência de horário ou outro detalhe dito pelo cliente. Vazio se não houver.' },
+    }, ['data', 'servicos', 'nome', 'profissional', 'observacao']),
+  },
+  {
+    name: 'sair_lista_espera',
+    description: 'Tira o cliente desta conversa de uma lista de espera (id do contexto).',
+    strict: true,
+    input_schema: strictObject({ lista_id: { type: 'string' } }, ['lista_id']),
+  },
+  {
+    name: 'responder_encaixe',
+    description: 'Registra a resposta do cliente a uma OFERTA DE ENCAIXE PENDENTE do contexto. aceita=true agenda o horário oferecido; aceita=false passa a vaga para o próximo da lista.',
+    strict: true,
+    input_schema: strictObject({ oferta_id: { type: 'string' }, aceita: { type: 'boolean' } }, ['oferta_id', 'aceita']),
+  },
+  {
     name: 'chamar_vinicius',
     description: 'Avisa o Vinicius para assumir a conversa pessoalmente e pausa o atendimento automático desta conversa.',
     strict: true,
@@ -155,7 +182,7 @@ async function bookedSlotsFor(supabase, dateKey) {
     .from('bookings')
     .select('time_slot, total_duration, operational_duration')
     .eq('date_key', dateKey)
-    .neq('status', 'cancelled')
+    .not('status', 'in', '(cancelled,no_show)')
     .limit(250);
   if (error) throw new Error('Não foi possível consultar a agenda.');
   const slots = (data || []).map((row) => ({
@@ -264,6 +291,8 @@ export async function executeTool(name, input, ctx) {
         console.error('[agent] Falha ao remover evento do Google Agenda:', error.message);
       }
     }
+    // A vaga liberada vai para a lista de espera (o gatilho do banco já registrou).
+    await processWaitlistSafely(supabase, { now: ctx.now });
     return `Cancelado: ${describeBooking(row)}.`;
   }
 
@@ -276,6 +305,38 @@ export async function executeTool(name, input, ctx) {
 
   if (name === 'cadastrar_cliente') {
     return saveClientName(supabase, { phoneDigits: ctx.phoneDigits, name: input.nome });
+  }
+
+  if (name === 'entrar_lista_espera') {
+    if (!ctx.phoneDigits) return 'Não identifiquei o WhatsApp do cliente. Use chamar_vinicius.';
+    const services = servicesFromIds(input.servicos);
+    const clientName = String(input.nome || '').trim();
+    if (!services || clientName.length < 2) return 'Dados incompletos: confira dia, serviço e nome.';
+    let professional = null;
+    if (String(input.profissional || '').trim()) {
+      const professionals = ctx.professionals || await listProfessionals(supabase);
+      professional = pickProfessional(professionals, input.profissional);
+    }
+    const result = await joinWaitlist(supabase, {
+      phoneDigits: ctx.phoneDigits, chatJid: ctx.chatJid, name: clientName, dateKey: input.data,
+      services, professional, notes: input.observacao, now: ctx.now,
+    });
+    if (result.error) return result.error;
+    return `${result.updated ? 'Lista de espera atualizada' : 'Na lista de espera'} (id ${result.id}): ${weekdayName(input.data)} ${formatKeyShort(input.data)}, ${services.map((s) => s.name).join(' + ')}${professional ? ` com ${professional}` : ''}. Se abrir vaga, ele recebe a oferta por aqui.`;
+  }
+
+  if (name === 'sair_lista_espera') {
+    const ok = await leaveWaitlist(supabase, { entryId: input.lista_id, phoneDigits: ctx.phoneDigits, now: ctx.now });
+    if (ok) await processWaitlistSafely(supabase, { now: ctx.now });
+    return ok ? 'Cliente retirado da lista de espera.' : 'Lista de espera não encontrada para este cliente.';
+  }
+
+  if (name === 'responder_encaixe') {
+    if (!ctx.phoneDigits) return 'Não identifiquei o WhatsApp do cliente.';
+    return respondOffer(supabase, {
+      offerId: input.oferta_id, phoneDigits: ctx.phoneDigits, accept: input.aceita === true,
+      now: ctx.now, settings: ctx.settings,
+    });
   }
 
   if (name === 'chamar_vinicius') {
@@ -377,6 +438,8 @@ export async function buildContext(supabase, { phoneDigits, pushName, now = Date
       : 'Agendamentos futuros: nenhum',
     `Última visita: ${lastVisit ? formatKeyShort(lastVisit) : 'nenhuma registrada'}`,
   ];
+  const waitlist = await waitlistContext(supabase, phoneDigits, now).catch(() => []);
+  if (waitlist.length) lines.push(`Lista de espera:\n${waitlist.join('\n')}`);
   return { text: lines.join('\n'), clientName };
 }
 
@@ -427,7 +490,7 @@ export async function runAgent({ anthropic, supabase, chatJid, phoneDigits, push
   const context = await buildContext(supabase, { phoneDigits, pushName, now, settings, professionals });
   const history = await loadHistory(supabase, { chatJid, phoneDigits, now, beforeId: historyBeforeId });
   const messages = [...history, { role: 'user', content: `${context.text}\n\n[Mensagem do cliente]\n${text}` }];
-  const ctx = { supabase, chatJid, phoneDigits, pushName, clientName: context.clientName, now, professionals, ownerPhone: settings.ownerPhone };
+  const ctx = { supabase, chatJid, phoneDigits, pushName, clientName: context.clientName, now, professionals, ownerPhone: settings.ownerPhone, settings };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     const response = await anthropic.messages.create({

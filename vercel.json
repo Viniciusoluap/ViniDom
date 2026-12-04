@@ -15,6 +15,9 @@
     },
     "api/calendar-status.js": {
       "maxDuration": 60
+    },
+    "api/waitlist.js": {
+      "maxDuration": 60
     }
   },
   "crons": [
@@ -25,6 +28,10 @@
     {
       "path": "/api/agent-cron",
       "schedule": "*/15 11-22 * * *"
+    },
+    {
+      "path": "/api/waitlist",
+      "schedule": "*/5 12-23 * * *"
     }
   ],
   "rewrites": [
