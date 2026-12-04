@@ -19,6 +19,7 @@ import { loadClients } from '../utils/clientService';
 import { supabase } from '../lib/supabase';
 
 const STEPS = ['Serviço', 'Profissional', 'Data & Hora', 'Seus Dados', 'Confirmar'];
+const MIN_LEAD_MINUTES = 30; // hoje: só horários a partir de 30 min daqui (igual à Vicky)
 const ANY_STAFF = { id: ANY_PROFESSIONAL_ID, name: 'Primeiro disponível', role: 'Qualquer profissional', initials: '★', color: '#b08d57' };
 const EMPTY_CLIENT = { name: '', phone: '', email: '', notes: '', birthdate: '' };
 
@@ -95,6 +96,9 @@ export default function Booking() {
     services: selectedServices,
     bookedSlots,
     professionals: professionalNames,
+    notBefore: selectedDate && dateToKey(selectedDate) === dateToKey(new Date())
+      ? new Date().getHours() * 60 + new Date().getMinutes() + MIN_LEAD_MINUTES - 1
+      : -1,
   };
   const staffName = isAnyStaff ? null : selectedStaff?.name || null;
   const slots = getProfessionalSlots({ ...slotArgs, professional: staffName });

@@ -1,3 +1,4 @@
+import { localNow } from '../src/server/agentUtils.js';
 import crypto from 'node:crypto';
 import { getCalendarConfig, isCalendarConfigured, upsertCalendarEvent } from './_calendar.js';
 import { getAdminClient, parseBody, publicBookingFromRow, sendJson } from '../src/server/supabaseServer.js';
@@ -36,6 +37,14 @@ function result(status, payload) {
 
 export async function createBookingRecord(body, { rpcName = 'create_public_booking_v2' } = {}) {
   if (!validBookingBody(body)) return result(400, { error: 'Dados de agendamento inválidos.' });
+
+  // Site e Vicky: não aceitam data ou horário que já passou (horário de Fortaleza).
+  if (rpcName === 'create_public_booking_v2') {
+    const local = localNow();
+    if (body.dateKey < local.dateKey || (body.dateKey === local.dateKey && body.timeSlot <= local.minutes)) {
+      return result(400, { error: 'Esse horário já passou. Escolha outro.' });
+    }
+  }
 
   const supabase = getAdminClient();
   if (!supabase) return result(503, { error: 'Servidor de reservas não configurado.' });
