@@ -1,5 +1,5 @@
 import { BUSINESS_INFO, SERVICES, STAFF } from '../src/utils/constants.js';
-import { getAvailableSlots } from '../src/utils/availability.js';
+import { firstFreeProfessional, getProfessionalSlots } from '../src/utils/availability.js';
 import { getDurationTotals, normalizeServicesForBooking } from '../src/utils/bookingDuration.js';
 import {
   addDaysToKey, formatKeyShort, hhmmToMinutes, isOpenDay, localNow, maskPhone,
@@ -80,7 +80,7 @@ ${servicesCatalog()}
 Funcionamento: terça, quarta, quinta, sexta e sábado, das 10h às 12h e das 14h às 18h. Fechado domingo e segunda.
 
 Regras:
-- Nunca invente horário: use ver_horarios antes de oferecer e ofereça no máximo 3 opções.
+- Nunca invente horário: use ver_horarios antes de oferecer e ofereça no máximo 3 opções. Em ver_horarios e agendar, passe o profissional que o cliente escolheu (vazio se tanto faz): cada profissional tem a própria agenda.
 - Antes de agendar, confirme serviço, dia e hora numa frase curta; só chame agendar depois que o cliente concordar.
 - Para remarcar: agende o novo horário e depois cancele o antigo.
 - Nome do cliente: use o nome que vem no contexto (do cadastro ou do perfil do WhatsApp) e não pergunte. Só pergunte quando o contexto disser que não há nome; nesse caso pergunte apenas "Qual é o seu nome?", nunca peça nome completo nem sobrenome, e use cadastrar_cliente com o que ele responder. Se o cliente disser por conta própria que o nome é outro, use cadastrar_cliente para corrigir.
@@ -108,7 +108,8 @@ export const TOOLS = [
     input_schema: strictObject({
       data: { type: 'string', description: 'Dia no formato AAAA-MM-DD.' },
       servicos: { type: 'array', items: { type: 'integer', enum: SERVICE_IDS }, description: 'IDs dos serviços.' },
-    }, ['data', 'servicos']),
+      profissional: { type: 'string', description: 'Profissional escolhido, como aparece no contexto. Vazio se o cliente não tiver preferência (mostra os horários de todos).' },
+    }, ['data', 'servicos', 'profissional']),
   },
   {
     name: 'agendar',
@@ -180,7 +181,7 @@ function servicesFromIds(ids) {
 async function bookedSlotsFor(supabase, dateKey) {
   const { data, error } = await supabase
     .from('bookings')
-    .select('time_slot, total_duration, operational_duration')
+    .select('time_slot, total_duration, operational_duration, professional_name')
     .eq('date_key', dateKey)
     .not('status', 'in', '(cancelled,no_show)')
     .limit(250);
@@ -188,6 +189,7 @@ async function bookedSlotsFor(supabase, dateKey) {
   const slots = (data || []).map((row) => ({
     timeSlot: row.time_slot,
     totalDuration: row.operational_duration || (row.total_duration === 90 ? 120 : row.total_duration),
+    professional: row.professional_name || null,
   }));
   const config = getCalendarConfig();
   if (isCalendarConfigured(config)) {
@@ -201,7 +203,8 @@ async function bookedSlotsFor(supabase, dateKey) {
   return slots;
 }
 
-export async function freeSlots(supabase, dateKey, services, now = Date.now()) {
+// professional: só a agenda dele; sem profissional e com a lista `professionals`, junta os horários de todos.
+export async function freeSlots(supabase, dateKey, services, now = Date.now(), { professional = null, professionals = [] } = {}) {
   const local = localNow(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return { error: 'Data inválida. Use AAAA-MM-DD.' };
   if (dateKey < local.dateKey) return { error: 'Essa data já passou.' };
@@ -209,13 +212,18 @@ export async function freeSlots(supabase, dateKey, services, now = Date.now()) {
   if (!isOpenDay(dateKey)) return { closed: true, slots: [] };
 
   const { commercialDuration } = getDurationTotals(services);
-  const slots = getAvailableSlots({
+  const args = {
     date: new Date(`${dateKey}T12:00:00Z`),
     totalDuration: commercialDuration,
     services,
     bookedSlots: await bookedSlotsFor(supabase, dateKey),
-  }).filter((slot) => dateKey > local.dateKey || slot >= local.minutes + MIN_LEAD_MINUTES);
-  return { closed: false, slots };
+    professionals,
+  };
+  const slots = getProfessionalSlots({ ...args, professional })
+    .filter((slot) => dateKey > local.dateKey || slot >= local.minutes + MIN_LEAD_MINUTES);
+  // Para "tanto faz": quem atende em cada horário (o primeiro livre da lista).
+  const whoAt = (slot) => professional || firstFreeProfessional({ ...args, timeSlot: slot });
+  return { closed: false, slots, whoAt };
 }
 
 async function ownBooking(supabase, ctx, bookingId) {
@@ -236,11 +244,15 @@ export async function executeTool(name, input, ctx) {
   if (name === 'ver_horarios') {
     const services = servicesFromIds(input.servicos);
     if (!services) return 'Informe ao menos um serviço válido.';
-    const result = await freeSlots(supabase, input.data, services, ctx.now);
+    const professionals = ctx.professionals || await listProfessionals(supabase);
+    const wanted = String(input.profissional || '').trim() ? pickProfessional(professionals, input.profissional) : null;
+    if (String(input.profissional || '').trim() && !wanted && !isAnyone(input.profissional)) return `Profissional não encontrado. Opções: ${professionals.join(', ')}.`;
+    const result = await freeSlots(supabase, input.data, services, ctx.now, { professional: isAnyone(input.profissional) ? null : wanted, professionals });
     if (result.error) return result.error;
     if (result.closed) return `${weekdayName(input.data)} ${formatKeyShort(input.data)}: fechado.`;
     if (!result.slots.length) return `${weekdayName(input.data)} ${formatKeyShort(input.data)}: sem horários livres.`;
-    return `Livres em ${weekdayName(input.data)} ${formatKeyShort(input.data)}: ${result.slots.map(minutesToHHMM).join(', ')}`;
+    const who = !isAnyone(input.profissional) && wanted ? ` com ${wanted}` : '';
+    return `Livres${who} em ${weekdayName(input.data)} ${formatKeyShort(input.data)}: ${result.slots.map(minutesToHHMM).join(', ')}`;
   }
 
   if (name === 'agendar') {
@@ -249,12 +261,15 @@ export async function executeTool(name, input, ctx) {
     const timeSlot = hhmmToMinutes(input.horario);
     const clientName = String(input.nome || '').trim();
     if (!services || timeSlot === null || clientName.length < 3) return 'Dados incompletos: confira serviço, horário e nome.';
-    const available = await freeSlots(supabase, input.data, services, ctx.now);
+    const professionals = ctx.professionals || await listProfessionals(supabase);
+    const anyone = isAnyone(input.profissional);
+    const chosen = anyone ? null : pickProfessional(professionals, input.profissional);
+    if (!anyone && !chosen) return `Profissional não encontrado. Opções: ${professionals.join(', ')}.`;
+    const available = await freeSlots(supabase, input.data, services, ctx.now, { professional: chosen, professionals });
     if (available.error) return available.error;
     if (!available.slots.includes(timeSlot)) return 'Esse horário não está livre. Consulte ver_horarios de novo.';
-    const professionals = ctx.professionals || await listProfessionals(supabase);
-    const professional = pickProfessional(professionals, input.profissional);
-    if (!professional) return `Profissional não encontrado. Opções: ${professionals.join(', ')}.`;
+    const professional = chosen || available.whoAt(timeSlot);
+    if (!professional) return 'Esse horário não está livre. Consulte ver_horarios de novo.';
 
     const { commercialDuration, operationalDuration } = getDurationTotals(services);
     const { status, payload } = await createBookingRecord({
@@ -382,6 +397,9 @@ export async function listProfessionals(supabase) {
 }
 
 const normalizeName = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+const ANYONE = ['', 'tanto faz', 'qualquer', 'qualquer um', 'sem preferencia'];
+export const isAnyone = (value) => ANYONE.includes(String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 
 // Acha o profissional pelo nome (completo ou só o primeiro). Sem preferência, fica com o primeiro da lista.
 export function pickProfessional(professionals, requested) {

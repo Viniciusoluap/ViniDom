@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (!supabase) return sendJson(res, 503, { error: 'Servidor de reservas não configurado.' });
   const { data, error } = await supabase
     .from('bookings')
-    .select('time_slot, total_duration, operational_duration')
+    .select('time_slot, total_duration, operational_duration, professional_name')
     .eq('date_key', dateKey)
     .not('status', 'in', '(cancelled,no_show)')
     .order('time_slot', { ascending: true })
@@ -29,6 +29,7 @@ export default async function handler(req, res) {
     slots: (data || []).map((row) => ({
       timeSlot: row.time_slot,
       totalDuration: row.operational_duration || (row.total_duration === 90 ? 120 : row.total_duration),
+      professional: row.professional_name || null,
     })),
   });
 }

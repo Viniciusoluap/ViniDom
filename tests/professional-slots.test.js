@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addDaysToKey, isOpenDay, localNow } from '../src/server/agentUtils.js';
+import { SERVICES } from '../src/utils/constants.js';
+import { firstFreeProfessional, getProfessionalSlots } from '../src/utils/availability.js';
+import { executeTool, freeSlots } from '../api/_agent.js';
+
+const NOW = Date.parse('2026-11-19T15:00:00Z');
+let DAY = addDaysToKey(localNow(NOW).dateKey, 1);
+while (!isOpenDay(DAY)) DAY = addDaysToKey(DAY, 1);
+const CORTE = SERVICES[0];
+const PROS = ['Vinicius Cavalcante', 'Cassiano'];
+const date = new Date(`${DAY}T12:00:00Z`);
+
+test('cliente do Vinicius não ocupa o horário do Cassiano', () => {
+  const booked = [{ timeSlot: 600, totalDuration: 60, professional: 'Vinicius Cavalcante' }];
+  const base = { date, totalDuration: CORTE.duration, services: [CORTE], bookedSlots: booked, professionals: PROS };
+  assert.equal(getProfessionalSlots({ ...base, professional: 'Vinicius Cavalcante' }).includes(600), false);
+  assert.equal(getProfessionalSlots({ ...base, professional: 'Cassiano' }).includes(600), true);
+  // "Primeiro disponível" junta os dois e escolhe quem está livre.
+  assert.equal(getProfessionalSlots({ ...base }).includes(600), true);
+  assert.equal(firstFreeProfessional({ ...base, timeSlot: 600 }), 'Cassiano');
+  // Bloqueio sem profissional (ou evento do Google) ocupa todos.
+  const blocked = { ...base, bookedSlots: [{ timeSlot: 600, totalDuration: 60 }] };
+  assert.equal(getProfessionalSlots({ ...blocked }).includes(600), false);
+});
+
+function fakeSupabase(bookings) {
+  const builder = {
+    select: () => builder, eq: () => builder, neq: () => builder, not: () => builder, limit: () => builder,
+    maybeSingle: async () => ({ data: null, error: null }),
+    then: (resolve) => resolve({ data: bookings, error: null }),
+  };
+  return { from: () => builder };
+}
+
+test('Vicky: ver_horarios por profissional e agendar com "tanto faz" escolhe quem está livre', async () => {
+  const supabase = fakeSupabase([{ time_slot: 600, total_duration: 60, operational_duration: 60, professional_name: 'Vinicius Cavalcante' }]);
+  const vini = await freeSlots(supabase, DAY, [CORTE], NOW, { professional: 'Vinicius Cavalcante', professionals: PROS });
+  const cass = await freeSlots(supabase, DAY, [CORTE], NOW, { professional: 'Cassiano', professionals: PROS });
+  assert.equal(vini.slots.includes(600), false);
+  assert.equal(cass.slots.includes(600), true);
+
+  const ctx = { supabase, phoneDigits: '99981392210', now: NOW, professionals: PROS };
+  const list = await executeTool('ver_horarios', { data: DAY, servicos: [CORTE.id], profissional: 'Cassiano' }, ctx);
+  assert.match(list, /^Livres com Cassiano em .*10:00/);
+  const viniList = await executeTool('ver_horarios', { data: DAY, servicos: [CORTE.id], profissional: 'Vinicius' }, ctx);
+  assert.doesNotMatch(viniList, /10:00/);
+});
