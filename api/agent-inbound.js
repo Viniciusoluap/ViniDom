@@ -3,6 +3,7 @@ import { getAdminClient, getBearerToken, parseBody, sendJson } from '../src/serv
 import { normalizePhoneDigits } from '../src/server/agentUtils.js';
 import { AUDIO_REPLY, composeAgentInput, ensureClientRegistered, isAudioOnly, runAgent } from './_agent.js';
 import { MEDIA_KINDS, mediaLabel, storeMedia } from './_media.js';
+import { TRANSCRIPT_MARK, transcribeAudio, transcriptsSinceLastReply } from './_transcribe.js';
 import {
   getAgentSettings, getWebConfig, isChatPaused, logAgentMessage, pauseChat, secretMatches,
 } from './_whatsapp.js';
@@ -44,7 +45,13 @@ export default async function handler(req, res) {
   if (body.type === 'media') {
     const kind = MEDIA_KINDS.includes(body.media?.kind) ? body.media.kind : 'document';
     const path = await storeMedia(supabase, { kind, mime: body.media?.mime, data: body.media?.data });
-    const content = mediaLabel(kind, { caption: String(body.caption || '').slice(0, 2000), fileName: body.media?.fileName });
+    let content = mediaLabel(kind, { caption: String(body.caption || '').slice(0, 2000), fileName: body.media?.fileName });
+    // Áudio do cliente: transcreve na hora para a Vicky responder ao que foi dito.
+    if (kind === 'audio' && !body.fromMe && body.media?.data) {
+      const { transcriptionKey } = await getAgentSettings(supabase);
+      const transcript = await transcribeAudio({ apiKey: transcriptionKey, base64: body.media.data, mime: body.media?.mime });
+      if (transcript) content += `${TRANSCRIPT_MARK}${transcript}`;
+    }
     const media = { type: kind, path, mime: body.media?.mime ? String(body.media.mime).slice(0, 100) : null };
     if (body.fromMe) {
       await pauseChat(supabase, { chatJid, phoneDigits });
@@ -65,6 +72,17 @@ export default async function handler(req, res) {
     captions: (Array.isArray(body.captions) ? body.captions : []).map((c) => String(c || '').slice(0, 2000)),
     media: (Array.isArray(body.media) ? body.media : []).filter((kind) => MEDIA_KINDS.includes(kind)),
   };
+  if (parts.media.includes('audio')) {
+    let query = supabase.from('agent_messages').select('role, content, media_type')
+      .gte('created_at', new Date(Date.now() - 15 * 60_000).toISOString());
+    query = phoneDigits ? query.eq('phone_digits', phoneDigits) : query.eq('chat_jid', chatJid);
+    const { data: recent } = await query.order('created_at', { ascending: false }).limit(20);
+    const transcripts = transcriptsSinceLastReply(recent);
+    if (transcripts.length) {
+      parts.captions.push(...transcripts.map((t) => `[Áudio do cliente, transcrito] ${t}`));
+      parts.media = parts.media.filter((kind) => kind !== 'audio');
+    }
+  }
   const agentInput = composeAgentInput(parts);
   if (!agentInput) return sendJson(res, 200, { reply: null });
 
