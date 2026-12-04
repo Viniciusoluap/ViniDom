@@ -22,6 +22,7 @@ export async function getAgentSettings(supabase) {
     channel: stored.channel === 'official' ? 'official' : 'web',
     remindersChannel: ['web', 'official'].includes(stored.remindersChannel) ? stored.remindersChannel : '',
     apiKey: process.env.ANTHROPIC_API_KEY || stored.apiKey || '',
+    transcriptionKey: process.env.GROQ_API_KEY || stored.transcriptionKey || '',
   };
 }
 

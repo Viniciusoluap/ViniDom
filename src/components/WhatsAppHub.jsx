@@ -50,10 +50,12 @@ export default function WhatsAppHub({ bookings }) {
 
   const [ycloud, setYcloud] = useState({ configured: false, ready: false, apiKeyPreview: '', hasWebhookSecret: false, phoneNumber: '', webhookUrl: '' });
 
-  const [agent, setAgent] = useState({ enabled: true, followups: true, hasApiKey: false, apiKeyPreview: '', ownerPhone: '', address: '', mapsUrl: '' });
+  const [agent, setAgent] = useState({ enabled: true, followups: true, hasApiKey: false, apiKeyPreview: '', hasTranscriptionKey: false, transcriptionKeyPreview: '', ownerPhone: '', address: '', mapsUrl: '' });
   const [agentInfo, setAgentInfo] = useState({ ownerPhone: '', address: '', mapsUrl: '' });
   const [agentKey, setAgentKey] = useState('');
   const [agentEditingKey, setAgentEditingKey] = useState(false);
+  const [transcriptionKey, setTranscriptionKey] = useState('');
+  const [editingTranscription, setEditingTranscription] = useState(false);
   const [agentSaving, setAgentSaving] = useState(false);
   const [agentMsg, setAgentMsg] = useState('');
 
@@ -195,6 +197,7 @@ export default function WhatsAppHub({ bookings }) {
       });
       if (!ok) throw new Error(data.error || 'Falha ao salvar.');
       if (patch.apiKey !== undefined) { setAgentKey(''); setAgentEditingKey(false); }
+      if (patch.transcriptionKey !== undefined) { setTranscriptionKey(''); setEditingTranscription(false); }
       setAgentMsg(successMsg);
       await loadConfig();
     } catch (err) {
@@ -362,6 +365,41 @@ export default function WhatsAppHub({ bookings }) {
               </button>
             </div>
           )}
+
+          <div className="border border-brand-100 bg-warm-50/50 p-3 space-y-2">
+            <p className="text-[10px] font-semibold text-brand-400 uppercase tracking-widest">Áudios (transcrição pela Groq, gratuita)</p>
+            {agent.hasTranscriptionKey && !editingTranscription ? (
+              <p className="text-xs text-brand-500">
+                Ligada — a Vicky entende os áudios dos clientes. Chave: <code className="bg-white px-1">{agent.transcriptionKeyPreview}</code>{' '}
+                <button type="button" onClick={() => setEditingTranscription(true)} className="underline hover:text-brand-900">trocar</button>
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-brand-500">
+                  Sem a chave, a Vicky pede para o cliente escrever. Crie a chave grátis em{' '}
+                  <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="underline">console.groq.com/keys</a>{' '}
+                  (Create API Key) e cole aqui.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+                  <input
+                    type="password"
+                    value={transcriptionKey}
+                    onChange={e => setTranscriptionKey(e.target.value)}
+                    placeholder="gsk_..."
+                    autoComplete="off"
+                    className="input-field text-sm flex-1"
+                  />
+                  <button
+                    onClick={() => saveAgent({ transcriptionKey: transcriptionKey.trim() }, 'Chave da transcrição salva. A Vicky já entende áudios.')}
+                    disabled={agentSaving || !transcriptionKey.trim()}
+                    className="btn-primary text-xs flex items-center gap-1.5 py-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Save size={13} /> {agentSaving ? 'Salvando...' : 'Salvar chave'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
           <div className="space-y-2">
             <label className="flex items-center gap-2 text-sm text-brand-900 cursor-pointer">

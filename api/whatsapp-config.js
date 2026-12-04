@@ -1,3 +1,4 @@
+import { isTranscriptionKey } from './_transcribe.js';
 import { getAdminClient, requireTeam, sendJson, parseBody } from '../src/server/supabaseServer.js';
 import crypto from 'node:crypto';
 import { AGENT_DEFAULTS } from './_whatsapp.js';
@@ -49,6 +50,8 @@ export default async function handler(req, res) {
         mapsUrl: agent.mapsUrl || '',
         hasApiKey: Boolean(apiKey),
         apiKeyPreview: maskToken(apiKey),
+        hasTranscriptionKey: Boolean(process.env.GROQ_API_KEY || agent.transcriptionKey),
+        transcriptionKeyPreview: maskToken(process.env.GROQ_API_KEY || agent.transcriptionKey),
       },
       ycloud: {
         configured: Boolean(ycloud?.apiKey),
@@ -114,6 +117,11 @@ export default async function handler(req, res) {
       const apiKey = String(body.apiKey || '').trim();
       if (apiKey && !/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(apiKey)) return sendJson(res, 400, { error: 'Chave da API do Claude inválida.' });
       next.apiKey = apiKey;
+    }
+    if (body?.transcriptionKey !== undefined) {
+      const key = String(body.transcriptionKey || '').trim();
+      if (key && !isTranscriptionKey(key)) return sendJson(res, 400, { error: 'Chave da Groq inválida. Ela começa com gsk_' });
+      next.transcriptionKey = key;
     }
     await writeSetting(supabase, 'agent', next);
     return sendJson(res, 200, { ok: true });
