@@ -3,6 +3,8 @@ export const BUSINESS_INFO = {
   owner: 'Vinicius Cavalcante',
   phone: '+5599984626896',
   phoneDisplay: '+55 99 98462-6896',
+  // Recepção do salão: para serviços que não são do Vinicius (fora da lista de serviços).
+  receptionPhoneDisplay: '(99) 99122-8470',
   city: 'Imperatriz-MA',
   instagram: '@domconcept',
   address: 'Imperatriz, Maranhão',
