@@ -34,9 +34,9 @@ export function useBookings(enabled = true) {
       return () => { cancelled = true; };
     }
 
-    const load = async () => {
-      setLoading(true);
-      setError(null);
+    // silent: atualização em segundo plano, sem a tela de "Carregando".
+    const load = async (silent = false) => {
+      if (!silent) { setLoading(true); setError(null); }
       try {
         const data = await getAllBookings();
         if (!cancelled) setBookings(data);
@@ -44,36 +44,24 @@ export function useBookings(enabled = true) {
         console.error('[useBookings] load:', err);
         if (!cancelled) setError(err instanceof Error ? err.message : 'Não foi possível carregar os agendamentos.');
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !silent) setLoading(false);
       }
     };
 
     void load();
 
     if (supabase) {
-      let pollId = null;
-
-      // Supabase Realtime — atualização instantânea em qualquer mudança na tabela
+      // M3: o painel se atualiza sozinho com reservas novas do site e da Vicky — realtime quando houver,
+      // e sempre também a cada 30 s e ao voltar para a aba (o realtime às vezes "conecta" sem entregar nada).
+      const refresh = () => { if (!cancelled) void load(true); };
       const channel = supabase
         .channel('bookings-realtime')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'bookings' },
-          () => { if (!cancelled) void load(); }
-        )
-        .subscribe(status => {
-          if (status === 'SUBSCRIBED') {
-            // Realtime ativo — polling desnecessário
-            if (pollId) { clearInterval(pollId); pollId = null; }
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            // Realtime falhou — inicia polling a cada 10s como fallback
-            if (!pollId) {
-              pollId = setInterval(() => {
-                if (!cancelled) void load();
-              }, 10000);
-            }
-          }
-        });
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, refresh)
+        .subscribe();
+      const pollId = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30000);
+      const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+      document.addEventListener('visibilitychange', onVisible);
+      window.addEventListener('focus', refresh);
 
       // Keepalive: ping a cada 4 min para evitar pausa do Supabase no plano gratuito
       const keepaliveId = setInterval(() => {
@@ -84,7 +72,9 @@ export function useBookings(enabled = true) {
         cancelled = true;
         supabase.removeChannel(channel);
         clearInterval(keepaliveId);
-        if (pollId) clearInterval(pollId);
+        clearInterval(pollId);
+        document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('focus', refresh);
       };
     }
 

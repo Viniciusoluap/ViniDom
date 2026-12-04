@@ -10,7 +10,6 @@ import { getCalendarStatus } from '../utils/calendarService';
 
 const HOUR_START  = 9;
 const HOUR_END    = 19;
-const HOURS       = HOUR_END - HOUR_START;
 const PX_PER_HOUR = 88;
 
 const DAY_SHORT_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -477,32 +476,36 @@ export default function Agenda({ bookings, staff = [], onUpdateStatus, onEdit, o
 // ── Day View ──
 function DayView({ dayBookings, isToday, staff, onSelectBooking }) {
   const lanes = dayLanes(dayBookings);
+  // M6: reserva fora de 9h–19h (encaixe cedo ou tarde) também aparece: a grade estica para caber.
+  const hStart = Math.min(HOUR_START, ...dayBookings.map(b => Math.floor(b.timeSlot / 60)));
+  const hEnd = Math.max(HOUR_END, ...dayBookings.map(b => Math.ceil((b.timeSlot + durationOf(b)) / 60)));
+  const hours = hEnd - hStart;
   return (
     <div className="bg-white border border-brand-100 overflow-hidden">
       <div className="flex" style={{ minWidth: 300 }}>
 
         {/* Time axis */}
         <div className="shrink-0 w-16 border-r border-brand-100 bg-warm-50">
-          {Array.from({ length: HOURS }, (_, i) => (
+          {Array.from({ length: hours }, (_, i) => (
             <div key={i}
               className="flex items-start justify-end pr-2 pt-0.5 text-xs text-brand-300 font-medium"
               style={{ height: PX_PER_HOUR }}>
-              {`${String(HOUR_START + i).padStart(2, '0')}:00`}
+              {`${String(hStart + i).padStart(2, '0')}:00`}
             </div>
           ))}
         </div>
 
         {/* Events area */}
-        <div className="flex-1 relative" style={{ height: HOURS * PX_PER_HOUR }}>
-          {Array.from({ length: HOURS + 1 }, (_, i) => (
+        <div className="flex-1 relative" style={{ height: hours * PX_PER_HOUR }}>
+          {Array.from({ length: hours + 1 }, (_, i) => (
             <div key={i} className="absolute left-0 right-0 border-t border-brand-50"
               style={{ top: i * PX_PER_HOUR }} />
           ))}
-          {Array.from({ length: HOURS }, (_, i) => (
+          {Array.from({ length: hours }, (_, i) => (
             <div key={`h${i}`} className="absolute left-0 right-0 border-t border-dashed border-brand-50"
               style={{ top: i * PX_PER_HOUR + PX_PER_HOUR / 2 }} />
           ))}
-          {isToday && <NowIndicator />}
+          {isToday && hStart === HOUR_START && <NowIndicator />}
 
           {dayBookings.length === 0 ? (
             <div className="absolute inset-0 flex items-center justify-center text-brand-200 text-sm">
@@ -510,7 +513,7 @@ function DayView({ dayBookings, isToday, staff, onSelectBooking }) {
             </div>
           ) : (
             dayBookings.map(b => {
-              const startMin = b.timeSlot - HOUR_START * 60;
+              const startMin = b.timeSlot - hStart * 60;
               const top      = (startMin / 60) * PX_PER_HOUR;
               const height   = Math.max((durationOf(b) / 60) * PX_PER_HOUR, 40);
               const { lane = 0, lanes: laneCount = 1 } = lanes[b.id] || {};
@@ -801,13 +804,13 @@ function BookingDetailSheet({ booking: b, showPrice = true, onClose, onUpdateSta
           {b.status === 'confirmed' && onUpdateStatus && (
             <div className="flex gap-2">
               <button
-                onClick={() => { onUpdateStatus(b.id, 'attended'); onClose(); }}
+                onClick={() => { Promise.resolve(onUpdateStatus(b.id, 'attended')).catch(err => window.alert(err?.message || 'Não foi possível salvar.')); onClose(); }}
                 className="flex-1 flex items-center justify-center gap-2 bg-brand-900 hover:bg-brand-800 text-white font-bold py-3.5 text-sm transition-colors"
               >
                 <CheckCircle size={16} /> Atendido
               </button>
               <button
-                onClick={() => { onUpdateStatus(b.id, 'no_show'); onClose(); }}
+                onClick={() => { Promise.resolve(onUpdateStatus(b.id, 'no_show')).catch(err => window.alert(err?.message || 'Não foi possível salvar.')); onClose(); }}
                 className="flex-1 flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 text-white font-bold py-3.5 text-sm transition-colors"
               >
                 <XCircle size={16} /> Faltou
@@ -817,7 +820,7 @@ function BookingDetailSheet({ booking: b, showPrice = true, onClose, onUpdateSta
 
           {(b.status === 'attended' || b.status === 'no_show') && onUpdateStatus && (
             <button
-              onClick={() => { onUpdateStatus(b.id, 'confirmed'); onClose(); }}
+              onClick={() => { Promise.resolve(onUpdateStatus(b.id, 'confirmed')).catch(err => window.alert(err?.message || 'Não foi possível salvar.')); onClose(); }}
               className="w-full border border-brand-200 text-brand-700 hover:border-brand-900 hover:text-brand-900 py-3 text-sm font-medium transition-colors"
             >
               ↩ Desfazer para Confirmado

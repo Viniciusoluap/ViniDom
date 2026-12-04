@@ -59,16 +59,16 @@ export function generationLimit(series, today) {
 
 const durationOf = (row) => row.operational_duration || (row.total_duration === 90 ? 120 : row.total_duration) || 0;
 
-// Conflita com algum agendamento do dia? Clientes respeitam o intervalo de 10 min (salão todo);
-// pausas só esbarram na agenda do próprio profissional.
+// Conflita com algum agendamento do dia? Só a agenda do próprio profissional conta (M5);
+// bloqueios sem profissional valem para todos. Clientes respeitam o intervalo de 10 min.
 export function conflicts(dayBookings, series) {
   const gap = series.kind === 'client' ? BOOKING_BUFFER : 0;
-  const relevant = series.kind === 'pause' && series.professional_name
+  const relevant = series.professional_name
     ? dayBookings.filter((row) => !row.professional_name || row.professional_name === series.professional_name)
     : dayBookings;
   const start = series.time_slot;
   const end = series.time_slot + series.duration;
-  return relevant.some((row) => row.status !== 'cancelled'
+  return relevant.some((row) => row.status !== 'cancelled' && row.status !== 'no_show'
     && start < row.time_slot + durationOf(row) + gap
     && row.time_slot < end + gap);
 }
@@ -131,7 +131,10 @@ export async function materializeSeries(supabase, series, now = Date.now()) {
     result.created = rows.length;
   }
   const lastDone = dates.length < MAX_PER_RUN ? toKey : dates[dates.length - 1];
-  await supabase.from('booking_series').update({ generated_until: lastDone }).eq('id', series.id);
+  // M5: guarda as datas puladas (horário ocupado) para o painel avisar, inclusive as da renovação automática.
+  const keep = (series.skipped_dates || []).filter((key) => key >= today);
+  const skippedDates = [...new Set([...keep, ...result.skipped])].sort().slice(0, 60);
+  await supabase.from('booking_series').update({ generated_until: lastDone, skipped_dates: skippedDates }).eq('id', series.id);
   return result;
 }
 
