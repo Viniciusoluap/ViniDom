@@ -202,3 +202,8 @@ test('Vicky pergunta horário e profissional no formato pedido pelo salão', asy
   const { SYSTEM_PROMPT } = await import('../api/_agent.js');
   assert.match(SYSTEM_PROMPT, /Oi, qual sua preferência de horário\?\nSeria com Vinicius ou com Cassiano\?/);
 });
+
+test('Vicky encaminha serviços fora da lista para a recepção do salão', async () => {
+  const { SYSTEM_PROMPT } = await import('../api/_agent.js');
+  assert.match(SYSTEM_PROMPT, /recepção do salão no WhatsApp \(99\) 99122-8470/);
+});
