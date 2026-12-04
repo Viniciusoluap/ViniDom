@@ -12,9 +12,9 @@ export default function Confirmation() {
 
   useEffect(() => {
     const id = searchParams.get('id');
-    if (!id) { setNotFound(true); return; }
+    if (!id) { queueMicrotask(() => setNotFound(true)); return; }
     getBookingById(id).then(b => { if (b) setBooking(b); else setNotFound(true); });
-  }, []);
+  }, [searchParams]);
 
   if (notFound) return (
     <div className="flex-1 flex flex-col items-center justify-center py-20 px-6 text-center animate-fade-in pt-24">

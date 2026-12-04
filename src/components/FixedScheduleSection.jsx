@@ -41,7 +41,7 @@ export default function FixedScheduleSection({ clientName, clientPhone, bookings
     const { ok, data } = await apiFetch('/api/booking-series?kind=client');
     if (ok) setSeries((data.series || []).filter(matches));
   };
-  useEffect(() => { load().catch(() => {}); }, [clientName, clientPhone]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { queueMicrotask(() => { load().catch(() => {}); }); }, [clientName, clientPhone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleService = (id) => setForm((f) => ({

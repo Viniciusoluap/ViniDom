@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, X, Check, Power } from 'lucide-react';
 import { formatPrice, formatTime, dateToKey } from '../utils/dateFormatter';
+import { isRealized, isScheduled } from '../utils/revenue';
 
 const PRESET_COLORS = [
   '#1a1a2e', '#2d6a4f', '#7b2d42', '#1a5276',
@@ -14,9 +15,8 @@ export default function StaffList({ staff, bookings, onAdd, onUpdate, onDelete, 
   const [form, setForm]     = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
 
-  const today = new Date();
-
   const stats = useMemo(() => {
+    const today = new Date();
     const todayKey  = dateToKey(today);
     const thisMonth = today.getMonth();
     const thisYear  = today.getFullYear();
@@ -25,7 +25,7 @@ export default function StaffList({ staff, bookings, onAdd, onUpdate, onDelete, 
     // Agrupa em uma única passagem ao invés de múltiplos .filter() por funcionário
     const byPro = {};
     bookings.forEach(b => {
-      if (b.status === 'cancelled' || !b.professional) return;
+      if (!isScheduled(b) || !b.professional) return; // M1: falta e bloqueio não contam
       if (!byPro[b.professional]) byPro[b.professional] = [];
       byPro[b.professional].push(b);
     });
@@ -40,7 +40,7 @@ export default function StaffList({ staff, bookings, onAdd, onUpdate, onDelete, 
         const d = new Date(b.date);
         if (d.getMonth() === thisMonth && d.getFullYear() === thisYear) {
           monthCount++;
-          revenue += b.totalPrice || 0;
+          if (isRealized(b)) revenue += b.totalPrice || 0;
         }
         const dt = new Date(b.date);
         dt.setHours(Math.floor(b.timeSlot / 60), b.timeSlot % 60, 0, 0);

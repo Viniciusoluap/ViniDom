@@ -213,3 +213,12 @@ test('Vicky explica que não cria lembretes avulsos e oferece agendar', async ()
   const { SYSTEM_PROMPT } = await import('../api/_agent.js');
   assert.match(SYSTEM_PROMPT, /Não consigo te fazer um lembrete, mas se você confirmar o agendamento, eu confirmo com você antes, no dia\./);
 });
+
+test('B3: quem faltou não recebe pós-atendimento nem retorno', () => {
+  const yesterday = addDaysToKey(TODAY, -1);
+  const plan = planFollowups({
+    bookings: [{ id: 'f1', date_key: yesterday, time_slot: 600, services: [], client_name: 'Faltou', client_phone: '(99) 98111-2222', status: 'no_show' }],
+    clients: [], now: NOW,
+  });
+  assert.equal(plan.filter((item) => ['pos_atendimento', 'retorno'].includes(item.kind)).length, 0);
+});

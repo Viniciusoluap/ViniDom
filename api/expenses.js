@@ -21,7 +21,8 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     const { data, error } = await supabase.from('expenses').select('*').order('year').order('month').order('created_at');
     if (error) return sendJson(res, 500, { error: 'Não foi possível carregar as despesas.' });
-    return sendJson(res, 200, { expenses: (data || []).map(toClient) });
+    const { data: mei } = await supabase.from('integration_settings').select('value').eq('key', 'mei').maybeSingle();
+    return sendJson(res, 200, { expenses: (data || []).map(toClient), das: Number(mei?.value?.das) || null });
   }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'GET, POST');
@@ -34,6 +35,12 @@ export default async function handler(req, res) {
     const { data, error } = await supabase.from('expenses').insert(row).select('*').single();
     if (error) return sendJson(res, 400, { error: 'Não foi possível salvar.' });
     return sendJson(res, 200, { expense: toClient(data) });
+  }
+  if (body.action === 'das') {
+    const das = Math.round(Number(body.value) * 100) / 100;
+    if (!(das > 0 && das < 1000)) return sendJson(res, 400, { error: 'Valor do DAS inválido.' });
+    await supabase.from('integration_settings').upsert({ key: 'mei', value: { das }, updated_at: new Date().toISOString() });
+    return sendJson(res, 200, { das });
   }
   if (body.action === 'delete') {
     const { error } = await supabase.from('expenses').delete().eq('id', String(body.id || ''));

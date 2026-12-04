@@ -10,7 +10,7 @@ import { inMonth, isRealized } from '../utils/revenue';
 
 // Limites e alíquotas vigentes (MEI 2025)
 const MEI_LIMITE_ANUAL   = 81000;   // R$ 81.000/ano
-const DAS_MENSAL_SERVICO = 80.90;   // INSS R$71,60 + ISS R$5,00 + ICMS R$4,30 — barbearia/salão
+const DAS_PADRAO = 80.90; // referência 2025 (INSS + ISS + ICMS); o admin ajusta o valor do ano na tela (B6)
 const EXPENSE_KEY = 'vcvisagismo_expenses'; // antigo: despesas salvas só no aparelho (importadas uma vez)
 const EXPENSE_MIGRATED_KEY = 'vcvisagismo_expenses_migrated';
 
@@ -33,13 +33,20 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
 
   const [expenses, setExpenses] = useState([]);
   const [expenseError, setExpenseError] = useState('');
+  const [dasValue, setDasValue] = useState(DAS_PADRAO);
+  const saveDas = async (value) => {
+    const { ok, data } = await apiFetch('/api/expenses', { method: 'POST', body: JSON.stringify({ action: 'das', value }) })
+      .catch(() => ({ ok: false, data: {} }));
+    if (!ok) { setExpenseError(data?.error || 'Não foi possível salvar o DAS.'); return; }
+    setDasValue(data.das);
+  };
 
   useEffect(() => {
     let active = true;
     importLegacyExpenses().finally(async () => {
       const { ok, data } = await apiFetch('/api/expenses').catch(() => ({ ok: false, data: {} }));
       if (!active) return;
-      if (ok) setExpenses(data.expenses || []);
+      if (ok) { setExpenses(data.expenses || []); if (data.das) setDasValue(data.das); }
       else setExpenseError(data?.error || 'Não foi possível carregar as despesas.');
     });
     return () => { active = false; };
@@ -74,8 +81,10 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
   const meiRemaining = Math.max(MEI_LIMITE_ANUAL - annualRevenue, 0);
   const meiAlert = meiPercent >= 80;
 
-  // DAS estimado no ano (meses com receita > 0)
-  const activeMonths = monthlyRevenue.filter(r => r.revenue > 0).length;
+  // B6: o DAS do MEI é pago todo mês (com ou sem receita): conta de janeiro até o mês atual.
+  const DAS_MENSAL_SERVICO = dasValue;
+  const activeMonths = currentMonth + 1;
+  const dasFor = (month) => (month <= currentMonth ? DAS_MENSAL_SERVICO : 0);
   const estimatedDAS = activeMonths * DAS_MENSAL_SERVICO;
 
   // Despesas do ano corrente
@@ -95,7 +104,7 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
     try {
       const rows = monthlyRevenue.map(row => {
         const mExp = expenses.filter(e => e.year === currentYear && e.month === row.month).reduce((s, e) => s + e.value, 0);
-        const das = row.revenue > 0 ? DAS_MENSAL_SERVICO : 0;
+        const das = dasFor(row.month);
         return [row.label, formatPrice(row.revenue), das ? `-${formatPrice(das)}` : '—', mExp ? `-${formatPrice(mExp)}` : '—',
           row.revenue > 0 || mExp > 0 ? formatPrice(row.revenue - mExp - das) : '—'];
       });
@@ -228,7 +237,7 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
                 const mExp = expenses
                   .filter(e => e.year === currentYear && e.month === row.month)
                   .reduce((s, e) => s + e.value, 0);
-                const das = row.revenue > 0 ? DAS_MENSAL_SERVICO : 0;
+                const das = dasFor(row.month);
                 const result = row.revenue - mExp - das;
                 const isCurrentMonth = row.month === currentMonth;
                 return (
@@ -375,7 +384,7 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
           <InfoCard
             title="DAS MEI Mensal"
             value={`R$ ${DAS_MENSAL_SERVICO.toFixed(2)}`}
-            desc="INSS R$71,60 + ISS R$5,00 + ICMS R$4,30"
+            desc={<DasEditor value={dasValue} onSave={saveDas} />}
           />
           <InfoCard
             title="Limite Anual MEI"
@@ -415,5 +424,25 @@ function InfoCard({ title, value, desc }) {
       <p className="text-xl font-bold text-brand-900">{value}</p>
       <p className="text-xs text-brand-300 mt-1 leading-relaxed">{desc}</p>
     </div>
+  );
+}
+
+// Valor mensal do DAS (muda todo ano com o salário mínimo): o admin confere no portal do MEI e ajusta aqui.
+function DasEditor({ value, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  if (!editing) {
+    return (
+      <span>
+        Confira o valor do ano no portal do MEI.{' '}
+        <button type="button" className="underline" onClick={() => { setText(String(value).replace('.', ',')); setEditing(true); }}>Alterar</button>
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-2 mt-1">
+      <input value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" className="input-field py-1 text-sm w-24" />
+      <button type="button" className="underline" onClick={async () => { const v = parseMoney(text); if (v > 0) { await onSave(v); setEditing(false); } }}>Salvar</button>
+    </span>
   );
 }

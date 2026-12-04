@@ -3,6 +3,8 @@ import { SERVICES } from '../src/utils/constants.js';
 import { getDurationTotals, getOperationalDuration } from '../src/utils/bookingDuration.js';
 import { localNow } from '../src/server/agentUtils.js';
 import { materializeSeries, validateSeriesInput } from './_series.js';
+import { getCalendarConfig, isCalendarConfigured } from './_calendar.js';
+import { reconcileCalendar } from './_reconcile.js';
 
 const BLOCK_SERVICE = { id: 0, name: 'Bloqueio de horário', price: 0, category: 'Bloqueio' };
 
@@ -88,6 +90,11 @@ export default async function handler(req, res) {
       .update({ status: 'cancelled', updated_at: now })
       .eq('series_id', id).gte('date_key', today).neq('status', 'cancelled')
       .select('id');
+    // B2: tira os eventos do Google na hora, em vez de esperar o cron do dia seguinte.
+    const config = getCalendarConfig();
+    if ((cancelled || []).length && isCalendarConfigured(config)) {
+      await reconcileCalendar(supabase, config, { limit: 40 }).catch((err) => console.error('[series] Google:', err.message));
+    }
     return sendJson(res, 200, { ended: true, cancelled: (cancelled || []).length });
   }
 

@@ -110,14 +110,14 @@ export default function WhatsAppHub({ bookings }) {
   };
 
   useEffect(() => {
-    void loadConfig();
+    queueMicrotask(() => { void loadConfig(); });
     const { data: authListener } = supabase?.auth.onAuthStateChange(() => { void loadConfig(); }) || { data: null };
     return () => authListener?.subscription?.unsubscribe();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── Polling do status/QR do WhatsApp Web enquanto configurado ── */
   useEffect(() => {
-    if (!web.configured) { setWebConn({ status: 'disconnected', phone: null }); setWebQr(null); return undefined; }
+    if (!web.configured) { queueMicrotask(() => { setWebConn({ status: 'disconnected', phone: null }); setWebQr(null); }); return undefined; }
     let active = true;
     const poll = async () => {
       try {
@@ -159,7 +159,7 @@ export default function WhatsAppHub({ bookings }) {
   };
 
   useEffect(() => {
-    if (ycloud.ready && (subTab === 'templates' || subTab === 'disparo')) void loadTemplates();
+    if (ycloud.ready && (subTab === 'templates' || subTab === 'disparo')) queueMicrotask(() => { void loadTemplates(); });
   }, [ycloud.ready, subTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const contact = (client, kind) => {

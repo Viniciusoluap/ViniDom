@@ -70,11 +70,13 @@ export function planFollowups({ bookings = [], clients = [], sentRefs = new Set(
         add('lembrete_1h', row.id, phone, MESSAGES.lembrete_1h(name, row), [who(name), minutesToHHMM(row.time_slot), servicesLabel(row.services)]);
       }
     }
-    if (local.hour >= 10 && rows.some((row) => row.date_key === yesterday)) {
+    // B3: quem faltou não recebe "obrigado pela visita" nem conta como visita para o retorno.
+    const visits = rows.filter((row) => row.status !== 'no_show');
+    if (local.hour >= 10 && visits.some((row) => row.date_key === yesterday)) {
       add('pos_atendimento', `${phone}:${yesterday}`, phone, MESSAGES.pos_atendimento(name), [who(name)]);
     }
-    const hasFuture = rows.some((row) => row.date_key >= today);
-    const lastVisit = rows.map((row) => row.date_key).filter((key) => key < today).sort().pop();
+    const hasFuture = visits.some((row) => row.date_key >= today);
+    const lastVisit = visits.map((row) => row.date_key).filter((key) => key < today).sort().pop();
     if (local.hour >= 10 && local.hour < 18 && !hasFuture && lastVisit) {
       const days = daysBetween(lastVisit, today);
       if (days >= RETURN_AFTER_DAYS && days <= RETURN_UNTIL_DAYS) {
