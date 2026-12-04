@@ -9,6 +9,10 @@ import {
 } from '../utils/bookingService';
 import { supabase } from '../lib/supabase';
 import { dateToKey } from '../utils/dateFormatter';
+import { apiFetch } from '../utils/apiFetch';
+
+// Vaga liberada (cancelado ou faltou): a lista de espera oferece na hora, sem esperar o cron.
+const triggerWaitlist = () => { apiFetch('/api/waitlist', { method: 'POST', body: JSON.stringify({ action: 'process' }) }).catch(() => {}); };
 
 export function useBookings(enabled = true) {
   const [bookings, setBookings] = useState([]);
@@ -103,11 +107,13 @@ export function useBookings(enabled = true) {
 
   const cancelBooking = useCallback(async (id) => {
     await svcCancel(id);
+    triggerWaitlist();
     setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'cancelled' } : b));
   }, []);
 
   const updateBookingStatus = useCallback(async (id, status) => {
     await svcUpdateStatus(id, status);
+    if (status === 'cancelled' || status === 'no_show') triggerWaitlist();
     setBookings(prev => prev.map(b => b.id === id ? { ...b, status } : b));
   }, []);
 

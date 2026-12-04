@@ -19,7 +19,7 @@ function pickServices(ids) {
 async function teamDay(supabase, dateKey) {
   const { data, error } = await supabase.from('bookings')
     .select('time_slot, total_duration, operational_duration, professional_name')
-    .eq('date_key', dateKey).neq('status', 'cancelled').limit(300);
+    .eq('date_key', dateKey).not('status', 'in', '(cancelled,no_show)').limit(300);
   if (error) throw new Error('Não foi possível consultar a agenda.');
   const dayBookings = (data || []).map((row) => ({
     timeSlot: row.time_slot,

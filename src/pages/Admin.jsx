@@ -7,7 +7,8 @@ import StaffList from '../components/StaffList';
 import Reports from '../components/Reports';
 import WhatsAppHub from '../components/WhatsAppHub';
 import Contabilidade from '../components/Contabilidade';
-import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator, CalendarCheck, BookOpen } from 'lucide-react';
+import WaitlistPanel from '../components/WaitlistPanel';
+import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator, CalendarCheck, BookOpen, ListOrdered } from 'lucide-react';
 import { BUSINESS_HOURS, DAY_KEYS } from '../utils/constants';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -113,6 +114,7 @@ export default function Admin() {
   const tabs = [
     { id: 'dashboard',     label: 'Dashboard',     icon: <BarChart3     size={14} /> },
     { id: 'agenda',        label: 'Agenda',         icon: <Calendar      size={14} /> },
+    { id: 'espera',        label: 'Lista de espera', icon: <ListOrdered   size={14} /> },
     { id: 'clientes',      label: 'Clientes',       icon: <Users         size={14} /> },
     { id: 'funcionarios',  label: 'Funcionários',   icon: <Briefcase     size={14} /> },
     { id: 'whatsapp',      label: 'WhatsApp',       icon: <MessageCircle size={14} /> },
@@ -208,6 +210,7 @@ export default function Admin() {
           onBookingCreated={reloadBookings}
         />
       )}
+      {activeTab === 'espera' && <WaitlistPanel staff={staff} />}
       {activeTab === 'clientes' && renderBookingsTab(
         'Carregando clientes...',
         <ClientsList bookings={bookings} staff={staff} onUpdate={updateClient} onDelete={deleteClient} onReload={reloadBookings} canEditPhone showSpent={isAdmin} />
