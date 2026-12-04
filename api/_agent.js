@@ -381,14 +381,24 @@ export async function executeTool(name, input, ctx) {
 
 // Profissionais que atendem: a equipe cadastrada e os funcionários com acesso ativo no painel.
 export async function listProfessionals(supabase) {
-  const names = STAFF.map((member) => member.name).filter(Boolean);
+  let names = STAFF.map((member) => member.name).filter(Boolean);
+  const inactive = new Set();
+  try {
+    const { data, error } = await supabase.from('staff_members').select('name, active').order('id');
+    if (!error && Array.isArray(data) && data.length) {
+      names = data.filter((row) => row.active !== false).map((row) => row.name);
+      data.filter((row) => row.active === false).forEach((row) => inactive.add(row.name));
+    }
+  } catch {
+    // sem a tabela: fica a equipe padrão
+  }
   try {
     const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 200 });
     if (error) throw error;
     for (const user of data?.users || []) {
       const meta = user.app_metadata || {};
       const name = String(meta.professional_name || '').trim();
-      if (meta.role === 'staff' && meta.active !== false && name && !names.includes(name)) names.push(name);
+      if (meta.role === 'staff' && meta.active !== false && name && !names.includes(name) && !inactive.has(name)) names.push(name);
     }
   } catch (error) {
     console.error('[agent] Não foi possível listar os profissionais:', error?.message || error);

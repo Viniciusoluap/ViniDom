@@ -1,21 +1,28 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, FileDown } from 'lucide-react';
 import { formatPrice } from '../utils/dateFormatter';
 import { MONTH_NAMES_PT } from '../utils/constants';
 import { exportPdfReport } from '../utils/pdfReport';
 import PendingCheckout from './PendingCheckout';
+import { apiFetch } from '../utils/apiFetch';
+import { parseMoney } from '../utils/money';
 
 // Limites e alíquotas vigentes (MEI 2025)
 const MEI_LIMITE_ANUAL   = 81000;   // R$ 81.000/ano
 const DAS_MENSAL_SERVICO = 80.90;   // INSS R$71,60 + ISS R$5,00 + ICMS R$4,30 — barbearia/salão
-const EXPENSE_KEY = 'vcvisagismo_expenses';
+const EXPENSE_KEY = 'vcvisagismo_expenses'; // antigo: despesas salvas só no aparelho (importadas uma vez)
+const EXPENSE_MIGRATED_KEY = 'vcvisagismo_expenses_migrated';
 
-function loadExpenses() {
-  try { return JSON.parse(localStorage.getItem(EXPENSE_KEY) || '[]'); }
-  catch { return []; }
-}
-function saveExpenses(list) {
-  localStorage.setItem(EXPENSE_KEY, JSON.stringify(list));
+async function importLegacyExpenses() {
+  try {
+    if (localStorage.getItem(EXPENSE_MIGRATED_KEY)) return;
+    const list = JSON.parse(localStorage.getItem(EXPENSE_KEY) || '[]');
+    if (Array.isArray(list) && list.length) {
+      const { ok } = await apiFetch('/api/expenses', { method: 'POST', body: JSON.stringify({ action: 'import', expenses: list }) });
+      if (!ok) return;
+    }
+    localStorage.setItem(EXPENSE_MIGRATED_KEY, new Date().toISOString());
+  } catch { /* sem armazenamento local */ }
 }
 
 export default function Contabilidade({ bookings, onBulkUpdate }) {
@@ -23,7 +30,19 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
   const currentYear  = today.getFullYear();
   const currentMonth = today.getMonth();
 
-  const [expenses, setExpenses] = useState(loadExpenses);
+  const [expenses, setExpenses] = useState([]);
+  const [expenseError, setExpenseError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    importLegacyExpenses().finally(async () => {
+      const { ok, data } = await apiFetch('/api/expenses').catch(() => ({ ok: false, data: {} }));
+      if (!active) return;
+      if (ok) setExpenses(data.expenses || []);
+      else setExpenseError(data?.error || 'Não foi possível carregar as despesas.');
+    });
+    return () => { active = false; };
+  }, []);
   const [newDesc,  setNewDesc]  = useState('');
   const [newValue, setNewValue] = useState('');
   const [newMonth, setNewMonth] = useState(currentMonth);
@@ -114,27 +133,26 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
     }
   };
 
-  // Adicionar despesa
-  const addExpense = () => {
-    const val = parseFloat(newDesc && newValue.replace(',', '.'));
+  // Adicionar despesa (fica no banco: aparece em qualquer aparelho)
+  const addExpense = async () => {
+    const val = parseMoney(newValue);
     if (!newDesc.trim() || isNaN(val) || val <= 0) return;
-    const updated = [...expenses, {
-      id:    Date.now(),
-      desc:  newDesc.trim(),
-      value: val,
-      month: newMonth,
-      year:  newYear,
-    }];
-    setExpenses(updated);
-    saveExpenses(updated);
+    const { ok, data } = await apiFetch('/api/expenses', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'add', expense: { description: newDesc.trim(), value: val, month: newMonth, year: newYear } }),
+    }).catch(() => ({ ok: false, data: {} }));
+    if (!ok) { setExpenseError(data?.error || 'Não foi possível salvar a despesa.'); return; }
+    setExpenseError('');
+    setExpenses(prev => [...prev, data.expense]);
     setNewDesc('');
     setNewValue('');
   };
 
-  const removeExpense = (id) => {
-    const updated = expenses.filter(e => e.id !== id);
-    setExpenses(updated);
-    saveExpenses(updated);
+  const removeExpense = async (id) => {
+    const { ok, data } = await apiFetch('/api/expenses', { method: 'POST', body: JSON.stringify({ action: 'delete', id }) })
+      .catch(() => ({ ok: false, data: {} }));
+    if (!ok) { setExpenseError(data?.error || 'Não foi possível excluir.'); return; }
+    setExpenses(prev => prev.filter(e => e.id !== id));
   };
 
   const yearOptions = [currentYear, currentYear - 1, currentYear - 2];
@@ -304,6 +322,7 @@ export default function Contabilidade({ bookings, onBulkUpdate }) {
         </div>
 
         {/* Lista do mês atual */}
+        {expenseError && <p className="text-sm text-red-600 mb-3">{expenseError}</p>}
         {yearExpenses.length === 0 ? (
           <div className="bg-white border border-brand-100 p-8 text-center text-brand-300 text-sm">
             Nenhuma despesa lançada para {currentYear}.
