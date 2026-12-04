@@ -36,7 +36,6 @@ export function buildIcs(rows, { timeZone = 'America/Fortaleza', now = new Date(
       fold(`SUMMARY:${esc(row.professional_name ? `${summary} · ${row.professional_name}` : summary)}`),
       fold(`DESCRIPTION:${esc([
         `Cliente: ${row.client_name || ''}`,
-        row.client_phone ? `WhatsApp: ${row.client_phone}` : '',
         services ? `Serviços: ${services}` : '',
         row.professional_name ? `Profissional: ${row.professional_name}` : '',
       ].filter(Boolean).join('\n'))}`),
@@ -58,7 +57,7 @@ export default async function handler(req, res) {
   if (!ok) return res.status(404).send('Não encontrado');
   const today = localNow().dateKey;
   const { data, error } = await supabase.from('bookings')
-    .select('id, services, date_key, time_slot, total_duration, operational_duration, client_name, client_phone, professional_name, status')
+    .select('id, services, date_key, time_slot, total_duration, operational_duration, client_name, professional_name, status')
     .gte('date_key', addDaysToKey(today, -30))
     .lte('date_key', addDaysToKey(today, 120))
     .neq('status', 'cancelled')

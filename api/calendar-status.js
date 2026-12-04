@@ -8,7 +8,7 @@ import { getAdminClient, parseBody, requireTeam, sendJson } from '../src/server/
 const SITE_URL = 'https://vcvisagismo.com';
 const feedUrlFor = (token) => (token ? `${SITE_URL}/api/calendar-feed?k=${token}` : '');
 
-async function statusPayload(supabase, config) {
+async function statusPayload(supabase, config, { admin = true } = {}) {
   const today = localNow().dateKey;
   const result = await supabase.from('bookings')
     .select('calendar_sync_status, date_key, calendar_sync_error')
@@ -33,7 +33,7 @@ async function statusPayload(supabase, config) {
     counts,
     upcoming,
     lastError,
-    feedUrl: feedUrlFor(feed.token),
+    feedUrl: admin ? feedUrlFor(feed.token) : '',
   };
 }
 
@@ -55,18 +55,19 @@ export default async function handler(req, res) {
       if (!isCalendarConfigured(config)) return sendJson(res, 503, { error: 'Google Agenda não configurado no servidor.' });
       try {
         const summary = await reconcileCalendar(supabase, config, { limit: 40 });
-        return sendJson(res, 200, { summary, ...(await statusPayload(supabase, config)) });
+        return sendJson(res, 200, { summary, ...(await statusPayload(supabase, config, { admin: auth.role === 'admin' })) });
       } catch (error) {
         return sendJson(res, 502, { error: error.message || 'Falha ao sincronizar.' });
       }
     }
     if (body.action === 'feed') {
+      if (auth.role !== 'admin') return sendJson(res, 403, { error: 'Só o administrador gera o link da agenda.' });
       // Gera (ou troca) o link secreto da agenda. Trocar invalida o link antigo.
       const token = crypto.randomBytes(24).toString('hex');
       await supabase.from('integration_settings').upsert({ key: 'calendar_feed', value: { token }, updated_at: new Date().toISOString() });
-      return sendJson(res, 200, await statusPayload(supabase, config));
+      return sendJson(res, 200, await statusPayload(supabase, config, { admin: auth.role === 'admin' }));
     }
     return sendJson(res, 400, { error: 'Ação inválida.' });
   }
-  return sendJson(res, 200, await statusPayload(supabase, config));
+  return sendJson(res, 200, await statusPayload(supabase, config, { admin: auth.role === 'admin' }));
 }

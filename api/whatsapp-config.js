@@ -30,6 +30,10 @@ export default async function handler(req, res) {
 
   const auth = await requireTeam(req);
   if (auth.error) return sendJson(res, auth.status, { error: auth.error });
+  // M13: funcionário só consulta; trocar ou apagar configurações é do administrador.
+  if (req.method !== 'GET' && auth.role !== 'admin') {
+    return sendJson(res, 403, { error: 'Só o administrador altera as configurações do WhatsApp.' });
+  }
 
   const supabase = getAdminClient();
   if (!supabase) return sendJson(res, 503, { error: 'Servidor não configurado.' });

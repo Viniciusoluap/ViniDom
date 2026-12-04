@@ -52,7 +52,7 @@ export async function sendViaService(config, recipients) {
 export async function logAgentMessage(supabase, { chatJid, phoneDigits, role, content, source, media = null, wamid = null, deliveryError = null }) {
   const text = String(content || '').trim();
   if (!text) return;
-  const { error } = await supabase.from('agent_messages').insert({
+  const { data, error } = await supabase.from('agent_messages').insert({
     chat_jid: chatJid || `55${phoneDigits}@s.whatsapp.net`,
     phone_digits: phoneDigits || null,
     role,
@@ -61,8 +61,9 @@ export async function logAgentMessage(supabase, { chatJid, phoneDigits, role, co
     ...(media ? { media_type: media.type, media_path: media.path || null, media_mime: media.mime || null } : {}),
     ...(wamid ? { wamid } : {}),
     ...(deliveryError ? { delivery_error: String(deliveryError).slice(0, 300) } : {}),
-  });
+  }).select('id').maybeSingle();
   if (error) console.error('[agent] Falha ao registrar mensagem:', error.message);
+  return data?.id ?? null;
 }
 
 export async function pauseChat(supabase, { chatJid, phoneDigits, hours = 12 }) {
