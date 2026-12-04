@@ -28,7 +28,7 @@ export function secretMatches(provided, expected) {
 }
 
 
-export async function logAgentMessage(supabase, { chatJid, phoneDigits, role, content, source, media = null, wamid = null }) {
+export async function logAgentMessage(supabase, { chatJid, phoneDigits, role, content, source, media = null, wamid = null, deliveryError = null }) {
   const text = String(content || '').trim();
   if (!text) return;
   const { error } = await supabase.from('agent_messages').insert({
@@ -39,6 +39,7 @@ export async function logAgentMessage(supabase, { chatJid, phoneDigits, role, co
     content: text.slice(0, 4000),
     ...(media ? { media_type: media.type, media_path: media.path || null, media_mime: media.mime || null } : {}),
     ...(wamid ? { wamid } : {}),
+    ...(deliveryError ? { delivery_error: String(deliveryError).slice(0, 300) } : {}),
   });
   if (error) console.error('[agent] Falha ao registrar mensagem:', error.message);
 }

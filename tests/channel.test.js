@@ -30,3 +30,16 @@ test('YCloud responde no número exato informado pelo WhatsApp', async () => {
   assert.equal(toE164('559981392210'), '+559981392210');
   assert.equal(toE164('99981392210'), '+5599981392210');
 });
+
+test('motivo de falha da Meta vira erro legível', async () => {
+  const { deliveryErrorOf, sendYcloudText } = await import('../api/_ycloud.js');
+  assert.equal(deliveryErrorOf({ status: 'sent' }), null);
+  assert.equal(deliveryErrorOf({ status: 'failed', errorCode: '131049', errorMessage: 'Healthy ecosystem', whatsappApiError: { code: '131049', message: 'Healthy ecosystem' } }), '131049 · Healthy ecosystem');
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ id: 'm1', status: 'failed', errorCode: '131042', errorMessage: 'Business eligibility payment issue' }), { status: 200 });
+  try {
+    await assert.rejects(() => sendYcloudText({ apiKey: 'k', phoneNumber: '+559984626896' }, '+559981392210', 'oi'), /131042 · Business eligibility payment issue/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -4,7 +4,7 @@ import { normalizePhoneDigits } from '../src/server/agentUtils.js';
 import { AUDIO_REPLY, composeAgentInput, ensureClientRegistered, isAudioOnly, runAgent } from './_agent.js';
 import { MAX_MEDIA_BYTES, MEDIA_KINDS, mediaLabel, storeMedia } from './_media.js';
 import { getAgentSettings, isChatPaused, logAgentMessage, pauseChat, secretMatches } from './_whatsapp.js';
-import { downloadYcloudMedia, getYcloudConfig, isYcloudReady, sendYcloudText, verifyYcloudSignature } from './_ycloud.js';
+import { deliveryErrorOf, downloadYcloudMedia, getYcloudConfig, isYcloudReady, sendYcloudText, verifyYcloudSignature } from './_ycloud.js';
 
 const DEBOUNCE_MS = 4000; // espera o cliente terminar de mandar mensagens picadas
 const LOCK_SECONDS = 90;
@@ -138,8 +138,18 @@ async function answer(supabase, config, { chatJid, phoneDigits, contactName, mes
       });
     }
     if (!reply) return;
-    const sent = await sendYcloudText(config, waId || phoneDigits, reply);
-    await logAgentMessage(supabase, { chatJid, phoneDigits, role: 'assistant', content: reply, wamid: sent?.wamid || sent?.id || null });
+    let sent = null;
+    let failure = null;
+    try {
+      sent = await sendYcloudText(config, waId || phoneDigits, reply);
+    } catch (error) {
+      failure = error;
+      console.error('[ycloud] Resposta da Vicky não entregue:', error.message);
+    }
+    await logAgentMessage(supabase, {
+      chatJid, phoneDigits, role: 'assistant', content: reply,
+      wamid: sent?.wamid || failure?.delivery?.wamid || null, deliveryError: failure?.message || null,
+    });
   } catch (error) {
     console.error('[ycloud] Falha no atendimento:', error?.status || '', error?.message);
   } finally {
@@ -187,7 +197,7 @@ export async function dispatchEvent(supabase, config, event) {
   if (event.type === 'whatsapp.message.updated' && event.whatsappMessage) {
     const msg = event.whatsappMessage;
     if (msg.status === 'failed') {
-      const reason = [msg.errorCode, msg.errorMessage].filter(Boolean).join(' · ') || 'falha na entrega';
+      const reason = deliveryErrorOf(msg) || 'falha na entrega';
       console.error('[ycloud] Mensagem não entregue:', msg.to, reason);
       const ids = [msg.wamid, msg.id].filter((v) => typeof v === 'string' && /^[\w.=:-]+$/.test(v));
       if (ids.length) {

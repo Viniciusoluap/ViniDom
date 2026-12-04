@@ -1,7 +1,7 @@
 import { getAdminClient, requireTeam, sendJson, parseBody } from '../src/server/supabaseServer.js';
 import crypto from 'node:crypto';
 import { AGENT_DEFAULTS } from './_whatsapp.js';
-import { ensureYcloudTemplates, getYcloudConfig, isYcloudReady, listYcloudPhones, listYcloudTemplates } from './_ycloud.js';
+import { ensureYcloudTemplates, getYcloudConfig, isYcloudReady, listYcloudPhones, listYcloudTemplates, sendYcloudText, getYcloudMessage, deliveryErrorOf } from './_ycloud.js';
 
 const SITE_URL = 'https://vcvisagismo.com';
 const webhookUrlFor = (urlToken) => (urlToken ? `${SITE_URL}/api/ycloud-webhook?k=${urlToken}` : '');
@@ -120,6 +120,25 @@ export default async function handler(req, res) {
       if (action === 'status') {
         const phones = await listYcloudPhones(config);
         return sendJson(res, 200, { phones, templates: await listYcloudTemplates(config) });
+      }
+      if (action === 'test') {
+        // Manda uma mensagem curta e acompanha o status por alguns segundos para mostrar o motivo de uma falha.
+        const to = String(body?.phone || '').trim();
+        if (!/^\+?\d{10,13}$/.test(to.replace(/[\s()-]/g, ''))) return sendJson(res, 400, { error: 'Informe o WhatsApp de teste (com DDD).' });
+        const phones = await listYcloudPhones(config).catch(() => []);
+        const phone = phones.find((p) => p.phoneNumber === config.phoneNumber) || null;
+        let message;
+        try {
+          message = await sendYcloudText(config, to.replace(/[\s()-]/g, ''), 'Teste de entrega do sistema VC Visagismo.');
+        } catch (error) {
+          return sendJson(res, 200, { status: 'failed', reason: error.message, phone });
+        }
+        let current = message;
+        for (let i = 0; i < 5 && message.id && !['failed', 'delivered', 'read'].includes(current.status); i += 1) {
+          await new Promise((r) => setTimeout(r, 2500));
+          current = await getYcloudMessage(config, message.id).catch(() => current);
+        }
+        return sendJson(res, 200, { status: current.status || 'accepted', reason: deliveryErrorOf(current), to: current.to || null, phone });
       }
       if (action === 'templates') {
         const created = await ensureYcloudTemplates(config);

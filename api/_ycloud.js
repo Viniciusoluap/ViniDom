@@ -96,11 +96,31 @@ async function ycloudFetch(config, path, { method = 'GET', body } = {}) {
   return data;
 }
 
+// Motivo de falha que a YCloud/Meta devolve numa mensagem (ex.: "131049 · ...").
+export function deliveryErrorOf(msg) {
+  if (!msg || msg.status !== 'failed') return null;
+  const api = msg.whatsappApiError || {};
+  const details = api.error_data?.details || '';
+  const parts = [msg.errorCode || api.code, msg.errorMessage || api.message, details && details !== msg.errorMessage ? details : '']
+    .filter(Boolean).map((v) => String(v).trim());
+  return [...new Set(parts)].join(' · ') || 'falha na entrega';
+}
+
+// O envio direto já devolve o status: se a Meta recusou na hora, vira erro com o motivo.
+async function sendDirect(config, body) {
+  const data = await ycloudFetch(config, '/whatsapp/messages/sendDirectly', { method: 'POST', body });
+  const reason = deliveryErrorOf(data);
+  if (reason) throw Object.assign(new Error(`A Meta não entregou: ${reason}`), { code: data.errorCode, delivery: data });
+  return data;
+}
+
+// Consulta o status atual de uma mensagem já enviada (id da YCloud).
+export function getYcloudMessage(config, id) {
+  return ycloudFetch(config, `/whatsapp/messages/${encodeURIComponent(id)}`);
+}
+
 export function sendYcloudText(config, phoneDigits, text) {
-  return ycloudFetch(config, '/whatsapp/messages/sendDirectly', {
-    method: 'POST',
-    body: { from: config.phoneNumber, to: toE164(phoneDigits), type: 'text', text: { body: String(text).slice(0, 4000) } },
-  });
+  return sendDirect(config, { from: config.phoneNumber, to: toE164(phoneDigits), type: 'text', text: { body: String(text).slice(0, 4000) } });
 }
 
 // A Meta recusa parâmetro vazio, com quebra de linha ou com muitos espaços seguidos.
@@ -114,17 +134,14 @@ export function templateParams(values) {
 export function sendYcloudTemplate(config, phoneDigits, kind, values) {
   const template = TEMPLATES[kind];
   if (!template) throw new Error(`Modelo desconhecido: ${kind}`);
-  return ycloudFetch(config, '/whatsapp/messages/sendDirectly', {
-    method: 'POST',
-    body: {
-      from: config.phoneNumber,
-      to: toE164(phoneDigits),
-      type: 'template',
-      template: {
-        name: template.name,
-        language: { code: LANGUAGE, policy: 'deterministic' },
-        components: [{ type: 'body', parameters: templateParams(values) }],
-      },
+  return sendDirect(config, {
+    from: config.phoneNumber,
+    to: toE164(phoneDigits),
+    type: 'template',
+    template: {
+      name: template.name,
+      language: { code: LANGUAGE, policy: 'deterministic' },
+      components: [{ type: 'body', parameters: templateParams(values) }],
     },
   });
 }
@@ -244,17 +261,14 @@ export async function createYcloudTemplate(config, { label, category, text }) {
 }
 
 export function sendYcloudTemplateByName(config, phoneDigits, { name, language }, values) {
-  return ycloudFetch(config, '/whatsapp/messages/sendDirectly', {
-    method: 'POST',
-    body: {
-      from: config.phoneNumber,
-      to: toE164(phoneDigits),
-      type: 'template',
-      template: {
-        name,
-        language: { code: language || LANGUAGE, policy: 'deterministic' },
-        ...(values.length ? { components: [{ type: 'body', parameters: templateParams(values) }] } : {}),
-      },
+  return sendDirect(config, {
+    from: config.phoneNumber,
+    to: toE164(phoneDigits),
+    type: 'template',
+    template: {
+      name,
+      language: { code: language || LANGUAGE, policy: 'deterministic' },
+      ...(values.length ? { components: [{ type: 'body', parameters: templateParams(values) }] } : {}),
     },
   });
 }

@@ -9,6 +9,23 @@ export default function YcloudPanel({ ycloud, authFetch, onChanged }) {
   const [message, setMessage] = useState('');
   const [phones, setPhones] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [testPhone, setTestPhone] = useState('');
+  const [testResult, setTestResult] = useState(null);
+
+  const STATUS_LABEL = { accepted: 'aceita, aguardando a Meta', sent: 'enviada', delivered: 'entregue', read: 'lida', failed: 'não entregue' };
+
+  const runTest = async () => {
+    setBusy('test');
+    setTestResult(null);
+    try {
+      const { ok, data } = await authFetch('/api/whatsapp-config', { method: 'POST', body: JSON.stringify({ channel: 'ycloud', action: 'test', phone: testPhone.trim() }) });
+      setTestResult(ok ? data : { status: 'failed', reason: data.error || 'Não foi possível testar.' });
+    } catch (err) {
+      setTestResult({ status: 'failed', reason: err.message });
+    } finally {
+      setBusy('');
+    }
+  };
 
   const call = async (label, body, successMsg) => {
     setBusy(label);
@@ -129,6 +146,24 @@ export default function YcloudPanel({ ycloud, authFetch, onChanged }) {
                 <RefreshCw size={13} className={busy === 'status' ? 'animate-spin' : ''} /> Verificar conexão
               </button>
             </div>
+            <div className="border border-brand-100 bg-warm-50 p-3 mb-3 space-y-2">
+              <p className="text-xs font-semibold text-brand-900">Testar entrega</p>
+              <p className="text-[11px] text-brand-400">Use um WhatsApp que escreveu para o salão nas últimas 24 horas. O teste mostra se a Meta entregou e, se não, o motivo.</p>
+              <div className="flex flex-wrap gap-2">
+                <input type="tel" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} placeholder="(99) 98139-2210" className="input-field text-sm flex-1 min-w-[180px]" />
+                <button type="button" onClick={runTest} disabled={busy !== '' || testPhone.replace(/\D/g, '').length < 10} className="btn-primary text-xs py-2 px-4 disabled:opacity-40">
+                  {busy === 'test' ? 'Testando...' : 'Testar entrega'}
+                </button>
+              </div>
+              {testResult && (
+                <div className={`text-xs p-2 border ${testResult.status === 'failed' ? 'border-red-200 bg-red-50 text-red-700' : ['delivered', 'read'].includes(testResult.status) ? 'border-green-200 bg-green-50 text-green-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
+                  <p><strong>Resultado:</strong> {STATUS_LABEL[testResult.status] || testResult.status}{testResult.to ? ` (para ${testResult.to})` : ''}</p>
+                  {testResult.reason && <p><strong>Motivo:</strong> {testResult.reason}</p>}
+                  {testResult.phone && <p>Número do salão na YCloud: {testResult.phone.phoneNumber} · status {testResult.phone.status || '—'}{testResult.phone.qualityRating ? ` · qualidade ${testResult.phone.qualityRating}` : ''}{testResult.phone.verifiedName ? ` · nome ${testResult.phone.verifiedName}` : ''}</p>}
+                </div>
+              )}
+            </div>
+
             {phones && (
               <p className="text-xs text-brand-500 mb-2">
                 {phones.length
