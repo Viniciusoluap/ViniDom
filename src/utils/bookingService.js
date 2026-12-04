@@ -271,6 +271,17 @@ export async function updateBooking(id, patch) {
   saveLocal(local.map(b => b.id === id ? { ...b, ...patch } : b));
 }
 
+// Editar serviços: o servidor recalcula preço/duração e confere conflito (não encavala nem passa das 19h).
+export async function editBookingServices(id, serviceIds) {
+  const { apiFetch } = await import('./apiFetch');
+  const { ok, data } = await apiFetch('/api/internal-bookings', { method: 'PATCH', body: JSON.stringify({ id, serviceIds }) });
+  if (!ok) throw new Error(data?.error || 'Não foi possível salvar os serviços.');
+  const patch = { services: data.services, totalDuration: data.totalDuration, operationalDuration: data.operationalDuration, totalPrice: data.totalPrice };
+  if (import.meta.env.PROD) await syncBookingWithCalendar(id, 'upsert').catch(() => {});
+  saveLocal(loadLocal().map(b => b.id === id ? { ...b, ...patch } : b));
+  return patch;
+}
+
 export async function updateClientByPhone(phone, updates) {
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 8) throw new Error('Cliente sem WhatsApp: não é possível identificar os agendamentos.');

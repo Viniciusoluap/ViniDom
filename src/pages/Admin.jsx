@@ -34,7 +34,7 @@ export default function Admin() {
     cancelBooking,
     updateBookingStatus,
     bulkUpdateStatus,
-    updateBooking,
+    editBookingServices,
     updateClient,
     deleteClient,
   } = useBookings(authed);
@@ -206,7 +206,7 @@ export default function Admin() {
           bookings={bookings}
           staff={staff}
           onUpdateStatus={updateBookingStatus}
-          onEdit={updateBooking}
+          onEdit={editBookingServices}
           onCancel={cancelBooking}
           onBookingCreated={reloadBookings}
         />
