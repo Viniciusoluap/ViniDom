@@ -8,6 +8,7 @@ import Reports from '../components/Reports';
 import WhatsAppHub from '../components/WhatsAppHub';
 import Contabilidade from '../components/Contabilidade';
 import WaitlistPanel from '../components/WaitlistPanel';
+import VickyStatusBanner from '../components/VickyStatusBanner';
 import { BarChart3, Calendar, Users, Briefcase, TrendingUp, X, MessageCircle, Calculator, CalendarCheck, BookOpen, ListOrdered } from 'lucide-react';
 import { BUSINESS_HOURS, DAY_KEYS } from '../utils/constants';
 import { Navigate } from 'react-router-dom';
@@ -183,6 +184,8 @@ export default function Admin() {
           <button type="button" onClick={reloadBookings} className="underline shrink-0">Tentar de novo</button>
         </div>
       )}
+
+      {supabase && <VickyStatusBanner onOpen={() => setActiveTab('whatsapp')} />}
 
       {/* Tabs */}
       <div className="flex gap-1 mb-6 border-b border-brand-100 overflow-x-auto">

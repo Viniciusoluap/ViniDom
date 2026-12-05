@@ -86,7 +86,7 @@ test('acompanhamentos: confirmação na véspera, aniversário, pós-atendimento
   const tomorrow = addDaysToKey(TODAY, 1);
   const bookings = [
     { id: 'b1', date_key: tomorrow, time_slot: 900, services: [{ name: 'Corte Masculino' }], client_name: 'JOÃO SILVA', client_phone: '(99) 98139-2210', created_at: '2026-11-01T10:00:00Z' },
-    { id: 'b2', date_key: addDaysToKey(TODAY, -1), time_slot: 600, services: [], client_name: 'Maria', client_phone: '(99) 98222-3333' },
+    { id: 'b2', date_key: addDaysToKey(TODAY, -1), time_slot: 600, services: [], client_name: 'Maria', client_phone: '(99) 98222-3333', status: 'attended' },
     { id: 'b3', date_key: addDaysToKey(TODAY, -25), time_slot: 600, services: [], client_name: 'Pedro', client_phone: '(99) 98444-5555' },
     { id: 'b4', date_key: addDaysToKey(TODAY, -90), time_slot: 600, services: [], client_name: 'Antigo', client_phone: '(99) 98666-7777' },
   ];
@@ -253,4 +253,12 @@ test('conferência final: "amanhã" errado para um horário de hoje é corrigido
   // "hoje" errado para um horário de amanhã.
   const amanha = [{ date_key: tomorrow, time_slot: 15 * 60 }];
   assert.match(fixRelativeDates('Hoje às 15:00, combinado?', amanha, NOW), /^Amanhã, .+ às 15:00, combinado\?$/);
+});
+
+test('pós-atendimento só para quem foi marcado como Atendido', () => {
+  const yesterday = addDaysToKey(TODAY, -1);
+  const row = { id: 'm1', date_key: yesterday, time_slot: 1010, services: [], client_name: 'Marcelo', client_phone: '(99) 98111-2323' };
+  const kinds = (status) => planFollowups({ bookings: [{ ...row, status }], clients: [], now: NOW }).map((i) => i.kind);
+  assert.ok(!kinds('confirmed').includes('pos_atendimento'));
+  assert.ok(kinds('attended').includes('pos_atendimento'));
 });

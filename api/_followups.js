@@ -72,7 +72,9 @@ export function planFollowups({ bookings = [], clients = [], sentRefs = new Set(
     }
     // B3: quem faltou não recebe "obrigado pela visita" nem conta como visita para o retorno.
     const visits = rows.filter((row) => row.status !== 'no_show');
-    if (local.hour >= 10 && visits.some((row) => row.date_key === yesterday)) {
+    // "Obrigado pela visita" só para quem foi marcado como Atendido: horário que ficou "confirmado"
+    // pode ser de quem desmarcou fora do sistema (ex.: WhatsApp desconectado).
+    if (local.hour >= 10 && rows.some((row) => row.date_key === yesterday && row.status === 'attended')) {
       add('pos_atendimento', `${phone}:${yesterday}`, phone, MESSAGES.pos_atendimento(name), [who(name)]);
     }
     const hasFuture = visits.some((row) => row.date_key >= today);
