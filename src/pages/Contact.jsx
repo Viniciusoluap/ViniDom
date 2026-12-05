@@ -50,8 +50,8 @@ export default function Contact() {
           <CCard icon={<Clock size={18} className="text-brand-400" />} title="Horários">
             <div className="space-y-2 text-xs">
               {[
-                { day: 'Terça – Sexta',  hours: '10:00 – 18:00', note: 'Intervalo 12h–14h' },
-                { day: 'Sábado',         hours: '10:00 – 18:00', note: 'Intervalo 12h–14h' },
+                { day: 'Terça – Sexta',  hours: '9:00 – 18:00', note: 'Último horário às 18h' },
+                { day: 'Sábado',         hours: '9:00 – 18:00', note: 'Último horário às 18h' },
                 { day: 'Domingo',        hours: 'Fechado', closed: true },
                 { day: 'Segunda',        hours: 'Fechado', closed: true },
               ].map(({ day, hours, note, closed }) => (

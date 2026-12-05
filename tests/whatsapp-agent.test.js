@@ -42,20 +42,19 @@ test('normaliza telefone do WhatsApp para DDD + 9 dígitos', () => {
   assert.equal(normalizePhoneDigits('123'), null);
 });
 
-test('horários livres respeitam reservas, almoço e bloqueio de 120 min do Bumper', async () => {
+test('horários livres respeitam reservas, das 9h às 18h, e bloqueio de 120 min do Bumper', async () => {
   const day = nextOpenDay(TODAY);
   const supabase = fakeSupabase({ bookings: [{ time_slot: 600, total_duration: 30, operational_duration: 30 }] });
   const corte = SERVICES.filter((s) => s.id === 1);
   const { slots } = await freeSlots(supabase, day, corte, NOW);
   assert.ok(!slots.includes(600) && !slots.includes(630), '10:00 e 10:30 ocupados (reserva + 10 min de intervalo)');
   assert.ok(slots.includes(640), '10:40 = fim da reserva + 10 min');
-  assert.ok(!slots.some((slot) => slot > 690 && slot < 840), 'nada durante o almoço');
+  assert.ok(slots.includes(12 * 60), 'sem almoço fixo: almoço entra como bloqueio');
 
   const bumper = SERVICES.filter((s) => s.name === 'Bumper');
   const longSlots = (await freeSlots(fakeSupabase(), day, bumper, NOW)).slots;
-  assert.ok(longSlots.includes(600), '10:00 + 120 min termina exatamente às 12:00');
-  assert.ok(!longSlots.includes(615), '10:15 + 120 min invadiria o almoço');
-  assert.equal(longSlots.at(-1), 960, 'último início às 16:00');
+  assert.ok(longSlots.includes(9 * 60), 'abre às 9h');
+  assert.equal(longSlots.at(-1), 17 * 60, 'Bumper (120 min) começa no máximo às 17h para terminar até 19h');
 });
 
 test('não oferece dia fechado nem horário passado', async () => {
@@ -68,7 +67,7 @@ test('não oferece dia fechado nem horário passado', async () => {
 test('agendar recusa horário fora da lista livre sem criar reserva', async () => {
   const supabase = fakeSupabase();
   const day = nextOpenDay(TODAY);
-  const result = await executeTool('agendar', { data: day, horario: '12:30', servicos: [1], nome: 'João Silva' },
+  const result = await executeTool('agendar', { data: day, horario: '18:30', servicos: [1], nome: 'João Silva' },
     { supabase, phoneDigits: '99981392210', now: NOW });
   assert.match(result, /não está livre/);
   assert.equal(supabase.writes.length, 0);
@@ -261,4 +260,10 @@ test('pós-atendimento só para quem foi marcado como Atendido', () => {
   const kinds = (status) => planFollowups({ bookings: [{ ...row, status }], clients: [], now: NOW }).map((i) => i.kind);
   assert.ok(!kinds('confirmed').includes('pos_atendimento'));
   assert.ok(kinds('attended').includes('pos_atendimento'));
+});
+
+test('saudação da Vicky com horário de terça a sábado, 9h às 18h', async () => {
+  const { SYSTEM_PROMPT } = await import('../api/_agent.js');
+  assert.match(SYSTEM_PROMPT, /Nosso horário de atendimento é de 9h às 18h, de terça a sábado\./);
+  assert.match(SYSTEM_PROMPT, /terça a sábado, das 9h às 18h \(o último horário começa às 18h\)/);
 });

@@ -77,31 +77,29 @@ test('dias fechados não oferecem horários', () => {
   assert.deepEqual(available({ date: sunday }), []);
 });
 
-test('terça-feira respeita abertura, almoço e fechamento', () => {
+test('terça a sábado: abre às 9h, último horário às 18h, sem intervalo fixo', () => {
   const slots = available();
-  assert.equal(slots[0], 10 * 60);
-  assert.equal(slots.at(-1), 17 * 60 + 30);
-  assert.ok(slots.every(slot => slot >= 10 * 60 && slot + 30 <= 18 * 60));
-  assert.ok(slots.every(slot => slot + 30 <= 12 * 60 || slot >= 14 * 60));
+  assert.equal(slots[0], 9 * 60);
+  assert.equal(slots.at(-1), 18 * 60);
+  assert.ok(slots.every(slot => slot >= 9 * 60 && slot <= 18 * 60 && slot + 30 <= 19 * 60));
+  assert.ok(slots.includes(12 * 60) && slots.includes(13 * 60), 'sem almoço fixo (almoço entra como bloqueio)');
 });
 
-test('atendimento pode terminar às 12h e começar às 14h, mas não atravessa o almoço', () => {
+test('nenhum horário começa depois das 18h e o atendimento termina até 19h', () => {
   const slots = available({ totalDuration: 60, services: [] });
-  assert.ok(slots.includes(11 * 60));
-  assert.ok(slots.includes(14 * 60));
-  assert.ok(!slots.includes(11 * 60 + 15));
-  assert.ok(!slots.includes(12 * 60));
+  assert.equal(slots.at(-1), 18 * 60);
+  assert.ok(!slots.includes(18 * 60 + 10));
 });
 
 test('duração operacional altera o último horário permitido', () => {
-  assert.equal(available({ services: [corte] }).at(-1), 17 * 60 + 30);
-  assert.equal(available({ totalDuration: 90, services: [botox] }).at(-1), 16 * 60);
+  assert.equal(available({ services: [corte] }).at(-1), 18 * 60);
+  assert.equal(available({ totalDuration: 90, services: [botox] }).at(-1), 17 * 60);
 });
 
 test('combinação usa a soma das durações operacionais', () => {
   const slots = available({ totalDuration: 120, services: [corte, botox] });
-  assert.equal(slots.at(-1), 15 * 60 + 30);
-  assert.ok(!slots.includes(10 * 60 + 30));
+  assert.equal(slots.at(-1), 16 * 60 + 30);
+  assert.ok(slots.includes(10 * 60 + 30));
 });
 
 test('conflitos cobrem coincidência e sobreposições em ambas as direções', () => {

@@ -15,12 +15,14 @@ export function getAvailableSlots({ date, totalDuration, services = [], bookedSl
 
   const open = parseTimeToMinutes(hours.open);
   const close = parseTimeToMinutes(hours.close);
+  const lastStart = hours.lastStart ? parseTimeToMinutes(hours.lastStart) : null;
   const lunchStart = hours.lunch ? parseTimeToMinutes(hours.lunch.start) : null;
   const lunchEnd = hours.lunch ? parseTimeToMinutes(hours.lunch.end) : null;
   const slots = [];
 
   for (let timeSlot = open; timeSlot + operationalDuration <= close; timeSlot += SLOT_INTERVAL) {
     if (timeSlot <= notBefore) continue;
+    if (lastStart !== null && timeSlot > lastStart) continue;
     if (lunchStart !== null && timeSlot < lunchEnd && timeSlot + operationalDuration > lunchStart) continue;
 
     // Exige BOOKING_BUFFER minutos livres antes e depois de cada atendimento já marcado.
