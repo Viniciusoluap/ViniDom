@@ -13,7 +13,7 @@ export default function TimeSlotPicker({ slots, selected, onSelect }) {
   }
 
   const morning   = slots.filter((s) => s < 12 * 60);
-  const afternoon = slots.filter((s) => s >= 14 * 60);
+  const afternoon = slots.filter((s) => s >= 12 * 60);
 
   const renderGroup = (label, group) => {
     if (!group.length) return null;
@@ -41,8 +41,8 @@ export default function TimeSlotPicker({ slots, selected, onSelect }) {
 
   return (
     <div className="border border-brand-100 bg-white p-5">
-      {renderGroup('Manhã · 10h–12h', morning)}
-      {renderGroup('Tarde · 14h–18h', afternoon)}
+      {renderGroup('Manhã · 9h–12h', morning)}
+      {renderGroup('Tarde · 12h–18h', afternoon)}
     </div>
   );
 }

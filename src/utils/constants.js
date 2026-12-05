@@ -10,15 +10,15 @@ export const BUSINESS_INFO = {
   address: 'Imperatriz, Maranhão',
 };
 
-// Terça a sábado, 10h–12h e 14h–18h | Fechado: Domingo e Segunda
-// Intervalo: 12h–14h (almoço)
+// Terça a sábado, das 9h às 18h: o último horário começa às 18h (lastStart) e o atendimento termina até 19h.
+// Sem intervalo fixo: almoço e pausas entram como bloqueio pelo painel. Fechado domingo e segunda.
 export const BUSINESS_HOURS = {
   monday:    null,
-  tuesday:   { open: '10:00', close: '18:00', lunch: { start: '12:00', end: '14:00' } },
-  wednesday: { open: '10:00', close: '18:00', lunch: { start: '12:00', end: '14:00' } },
-  thursday:  { open: '10:00', close: '18:00', lunch: { start: '12:00', end: '14:00' } },
-  friday:    { open: '10:00', close: '18:00', lunch: { start: '12:00', end: '14:00' } },
-  saturday:  { open: '10:00', close: '18:00', lunch: { start: '12:00', end: '14:00' } },
+  tuesday:   { open: '09:00', close: '19:00', lastStart: '18:00', lunch: null },
+  wednesday: { open: '09:00', close: '19:00', lastStart: '18:00', lunch: null },
+  thursday:  { open: '09:00', close: '19:00', lastStart: '18:00', lunch: null },
+  friday:    { open: '09:00', close: '19:00', lastStart: '18:00', lunch: null },
+  saturday:  { open: '09:00', close: '19:00', lastStart: '18:00', lunch: null },
   sunday:    null,
 };
 
