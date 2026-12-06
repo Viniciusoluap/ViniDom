@@ -21,3 +21,17 @@ qualquer agente (Claude, Codex ou outro).
    código, dados, documentos ou configuração passa pela orquestração.
 6. Esta regra soma-se às demais regras do repositório (autorizações, confirmações exigidas pelo dono, handoff a cada
    etapa); não as substitui.
+
+## Mapa do código — graphify (REGRA FIXA — estabelecida pelo dono em 06/12/2026)
+
+1. **Antes de procurar ou ler arquivos, consultar o mapa**: `graphify query "<pergunta>"` para perguntas amplas sobre
+   como uma funcionalidade se espalha pelo código; `graphify path "<A>" "<B>"` para a relação entre dois pontos;
+   `graphify explain "<conceito>"` para um conceito específico. Para buscas estruturais precisas, usar
+   `graphify def NOME`, `graphify callers NOME`, `graphify importers ARQUIVO` ou `graphify outline ARQUIVO`. Abrir
+   arquivos brutos só nas linhas que esses comandos apontarem. Repassar esta regra a todo subagente que explorar código.
+2. **Onde fica o mapa**: em `graphify-out/` (fora do git, listado no `.gitignore`). É atualizado automaticamente pelo
+   hook de início de sessão (`.claude/hooks/graphify-setup.sh`) ou manualmente com `graphify update .`. As pastas de
+   agentes ficam fora do mapa pelo `.graphifyignore`.
+3. **Se o graphify não estiver instalado**: instalar (skill "instalar-graphify", ou `uv tool install "graphifyy[sql]"`)
+   e montar o mapa com `graphify update .`.
+4. Esta regra vale junto com a orquestração obrigatória pelo AIOX; não a substitui.
